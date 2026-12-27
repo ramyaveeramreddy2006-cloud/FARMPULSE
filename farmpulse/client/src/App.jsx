@@ -835,12 +835,21 @@ function Dashboard({ user, t }) {
       />
       <WeatherBanner defaultDistrict={user?.district || 'Hyderabad'} />
       <div className="stats">
-        <Stat label="Farms" value={data?.farms ?? 0} sub={`${data?.crops ?? 0} tracked crops`} />
+        <Stat label="Farms" value={data?.farms ?? 0} sub={`${Number(data?.farmAreaAcres || 0).toLocaleString()} acres · ${data?.crops ?? 0} crops`} />
         <Stat label="Crop Lifecycle" value={data?.lifecycleCount ?? 0} sub="Saved records for this account" />
         <Stat label="Cold-Storage Batches" value={data?.coldStorage ?? 0} sub={`Shared stock register · ${Number(data?.coldStorageQuantityKg || 0).toLocaleString()} kg`} />
         <Stat label="Shipments Tracked" value={data?.shipments ?? 0} sub="Across recorded operations" />
         <Stat label="Farm Expenses" value={money(data?.expenseTotal)} sub={`Sales ${money(data?.revenue)} · Profit ${money(data?.profit)}`} />
         <Stat label="Platform Orders" value={data?.platformOrders ?? 0} sub={`Your orders ${data?.orders ?? 0} · Active ${data?.activeOrders ?? 0}`} />
+      </div>
+      <div className="panel">
+        <Header eyebrow="FARM RECORDS" title="Your farms" sub="Live registered farms and their location, area, and irrigation values." action={<Link className="btn outline" to="/farms">Manage farms</Link>} />
+        <DataTable heads={['Farm', 'Location', 'District', 'Area', 'Irrigation']} rows={(data?.farmRecords || []).map(farm => [farm.name, farm.location, farm.district, `${Number(farm.areaAcres || 0).toLocaleString()} acres`, farm.irrigation || 'Not specified'])} />
+        <h3>Expense records</h3>
+        <DataTable heads={['Crop', 'Category', 'Amount', 'Date']} rows={(data?.expenses || []).map(expense => [expense.crop, expense.category, money(expense.amount), expense.date ? new Date(expense.date).toLocaleDateString() : 'Not dated'])} />
+        <h3>Sales records</h3>
+        <DataTable heads={['Crop', 'Quantity', 'Price per kg', 'Total value', 'Date']} rows={(data?.sales || []).map(sale => [sale.crop, `${Number(sale.quantityKg || 0).toLocaleString()} kg`, money(sale.pricePerKg), money(sale.total), sale.date ? new Date(sale.date).toLocaleDateString() : 'Not dated'])} />
+        <small>Totals and rows come from this account's saved database records.</small>
       </div>
       <div className="panel">
         <Header eyebrow="LIVE INVENTORY VALUES" title="Cold-storage batches" sub="Current saved stock, quantity, chamber temperature, and operator values from the shared storage register." action={<Link className="btn outline" to="/cold-storage">Manage cold storage</Link>} />

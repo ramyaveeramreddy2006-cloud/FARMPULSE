@@ -207,10 +207,12 @@ app.delete('/api/auth/delete-account', auth, asyncHandler(async (req, res) => {
 // Dashboard aggregation
 app.get('/api/dashboard', auth, asyncHandler(async (req, res) => {
   const filter = req.user.role === 'admin' ? {} : { owner: req.user.id };
+  const farmScope = req.user.role === 'admin' ? {} : { owner: req.user.id };
   const orderFilter = req.user.role === 'admin' ? {} : req.user.role === 'farmer' ? { farmer: req.user.id } : req.user.role === 'buyer' ? { buyer: req.user.id } : {};
   const lifecycleScope = req.user.role === 'admin' ? {} : { owner: req.user.id };
-  const [farms, crops, expenses, sales, orders, myOrders, listings, advisories, coldStorageBatches, shipmentRecords, lifecycleCount, smsAlerts, uploads] = await Promise.all([
-    Farm.countDocuments(filter),
+  const [farmCount, farmRecords, crops, expenses, sales, orders, myOrders, listings, advisories, coldStorageBatches, shipmentRecords, lifecycleCount, smsAlerts, uploads] = await Promise.all([
+    Farm.countDocuments(farmScope),
+    Farm.find(filter).sort({ createdAt: -1 }).limit(100).lean(),
     Crop.find(filter),
     Expense.find(filter),
     Sale.find(filter),
@@ -229,6 +231,7 @@ app.get('/api/dashboard', auth, asyncHandler(async (req, res) => {
   const coldStorage = coldStorageBatches.length;
   const shipments = shipmentRecords.length;
   const coldStorageQuantityKg = coldStorageBatches.reduce((sum, batch) => sum + (Number(batch.quantity) || 0), 0);
+  const farmAreaAcres = farmRecords.reduce((sum, farm) => sum + (Number(farm.areaAcres) || 0), 0);
   const expenseTotal = expenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
   const revenue = sales.reduce((s, x) => s + (Number(x.quantityKg) || 0) * (Number(x.pricePerKg) || 0), 0);
   const cropSummary = crops.slice(0, 12).map(c => {
@@ -254,10 +257,10 @@ app.get('/api/dashboard', auth, asyncHandler(async (req, res) => {
   });
 
   res.json({
-    farms, crops: crops.length, expenseTotal, revenue, profit: revenue - expenseTotal,
+    farms: farmCount, farmAreaAcres, farmRecords, crops: crops.length, cropsCount: crops.length, expenseTotal, expenses: expenses.map(item => ({ id: item._id, category: item.category, amount: Number(item.amount) || 0, date: item.date, crop: crops.find(crop => String(crop._id) === String(item.crop))?.name || 'Farm expense' })), revenue, sales: sales.map(item => ({ id: item._id, crop: crops.find(crop => String(crop._id) === String(item.crop))?.name || 'Farm sale', quantityKg: item.quantityKg, pricePerKg: item.pricePerKg, total: (Number(item.quantityKg) || 0) * (Number(item.pricePerKg) || 0), date: item.date })), profit: revenue - expenseTotal,
     orders: myOrders, platformOrders, activeOrders, listings, advisories, coldStorage, shipments, smsAlerts, lifecycleCount,
     coldStorageQuantityKg, coldStorageBatches, shipmentRecords,
-    tracked: { farms, crops: crops.length, personalOrders: orders, platformOrders, activeOrders, openListings: listings, coldStorageBatches: coldStorage, coldStorageQuantityKg, shipments, smsAlerts, lifecycleRecords: lifecycleCount, uploads },
+    tracked: { farms: farmCount, farmAreaAcres, crops: crops.length, personalOrders: orders, platformOrders, activeOrders, openListings: listings, coldStorageBatches: coldStorage, coldStorageQuantityKg, shipments, smsAlerts, lifecycleRecords: lifecycleCount, uploads },
     cropSummary, monthly
   });
 }));

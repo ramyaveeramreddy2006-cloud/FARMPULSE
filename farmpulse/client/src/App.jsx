@@ -128,7 +128,7 @@ const langs = {
   }
 };
 
-const demoAccounts = ['farmer', 'buyer', 'middleman', 'officer', 'admin'];
+const demoAccounts = ['farmer', 'buyer', 'middleman', 'cold_storage', 'officer', 'admin'];
 
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
@@ -528,7 +528,7 @@ function RoutesView({ user, login, logout, setAuthMode, lang, t, demoMode }) {
     case '/orders': return <OrdersPage />;
     case '/cart': return <CartPage />;
     case '/tracking': return <TrackingPage />;
-    case '/cold-storage': return <ColdStoragePage />;
+    case '/cold-storage': return <ColdStoragePage user={user} />;
     case '/transportation': return <TransportationPage />;
     case '/accounts': return <AccountsPage user={user} logout={logout} />;
     case '/emergency': return <EmergencyPage />;
@@ -813,7 +813,6 @@ function FormPanel({ title, fields, onSubmit, button = 'Save record' }) {
 
 function Dashboard({ user, t }) {
   const [data] = useLoad('/dashboard');
-  const [adv] = useLoad('/advanced/status');
   const [vegs, setVegs] = useState([]);
   const [fruits, setFruits] = useState([]);
 
@@ -836,11 +835,27 @@ function Dashboard({ user, t }) {
       />
       <WeatherBanner defaultDistrict={user?.district || 'Hyderabad'} />
       <div className="stats">
-        <Stat label="Crop Lifecycle Stages" value="22" sub={`${adv?.counts?.lifecycle ?? 0} logged records`} />
-        <Stat label="Cold-Storage Batches" value={adv?.counts?.coldStorage ?? data?.coldStorage ?? 0} />
-        <Stat label="Shipments Tracked" value={adv?.counts?.shipments ?? data?.shipments ?? 0} />
-        <Stat label="SMS Alerts Logged" value={adv?.counts?.smsAlerts ?? data?.smsAlerts ?? 0} />
-        <Stat label="Active Orders" value={data?.orders ?? 0} sub={`Profit: ${money(data?.profit ?? 0)}`} />
+        <Stat label="Farms" value={data?.farms ?? 0} sub={`${data?.crops ?? 0} tracked crops`} />
+        <Stat label="Crop Lifecycle" value={data?.lifecycleCount ?? 0} sub="Saved records for this account" />
+        <Stat label="Cold-Storage Batches" value={data?.coldStorage ?? 0} sub={`Shared stock register · ${Number(data?.coldStorageQuantityKg || 0).toLocaleString()} kg`} />
+        <Stat label="Shipments Tracked" value={data?.shipments ?? 0} sub="Across recorded operations" />
+        <Stat label="Farm Expenses" value={money(data?.expenseTotal)} sub={`Sales ${money(data?.revenue)} · Profit ${money(data?.profit)}`} />
+        <Stat label="Platform Orders" value={data?.platformOrders ?? 0} sub={`Your orders ${data?.orders ?? 0} · Active ${data?.activeOrders ?? 0}`} />
+      </div>
+      <div className="panel">
+        <Header eyebrow="LIVE INVENTORY VALUES" title="Cold-storage batches" sub="Current saved stock, quantity, chamber temperature, and operator values from the shared storage register." action={<Link className="btn outline" to="/cold-storage">Manage cold storage</Link>} />
+        <div className="stats">
+          <Stat label="Recorded batches" value={data?.coldStorage ?? 0} />
+          <Stat label="Tracked quantity" value={`${Number(data?.coldStorageQuantityKg || 0).toLocaleString()} kg`} />
+          <Stat label="Tracked shipments" value={data?.shipments ?? 0} />
+          <Stat label="Open listings" value={data?.listings ?? 0} />
+        </div>
+        <DataTable heads={['Produce', 'Batch', 'Quantity', 'Temperature', 'Chamber', 'Operator role']} rows={(data?.coldStorageBatches || []).map(batch => [batch.produce, batch.batch, `${Number(batch.quantity || 0).toLocaleString()} kg`, `${batch.temperature} °C`, batch.chamber || 'Not assigned', batch.owner?.role || 'Storage operator'])} />
+        <small>These are recorded inventory values, not live sensor readings.</small>
+        <h3 style={{ marginTop: '20px' }}>Tracked shipments</h3>
+        <DataTable heads={['Batch', 'Vehicle', 'Route', 'Status', 'Operator role']} rows={(data?.shipmentRecords || []).map(item => [item.batch, item.vehicle, `${item.from} → ${item.to}`, item.status, item.owner?.role || 'Logistics operator'])} />
+        <h3 style={{ marginTop: '20px' }}>Demo alert activity</h3>
+        <p>{data?.smsAlerts ?? 0} alert records for this account. These are stored locally; no SMS or push alert is sent.</p>
       </div>
       <div className="sectionTitle">
         <div><div className="eyebrow">STAKEHOLDER PORTALS</div><h2>Quick Access by Role</h2></div>
@@ -892,36 +907,26 @@ function Dashboard({ user, t }) {
       <div className="twocol">
         <div className="panel">
           <h3>Monthly farm activity</h3>
-          <div className="chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={(data?.monthly && data.monthly.some(m => m.expense || m.revenue)) ? data.monthly : [
-                { month: 'Jul', expense: 18000, revenue: 24000 },
-                { month: 'Aug', expense: 22000, revenue: 31000 },
-                { month: 'Sep', expense: 16500, revenue: 27500 },
-                { month: 'Oct', expense: 25000, revenue: 38000 },
-                { month: 'Nov', expense: 19500, revenue: 34000 },
-                { month: 'Dec', expense: 14600, revenue: 28900 }
-              ]}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="expense" fill="#e5a13b" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="revenue" fill="#12834d" radius={[5, 5, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {(data?.monthly || []).some(m => m.expense || m.revenue) ? (
+            <div className="chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.monthly}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="expense" fill="#e5a13b" radius={[5, 5, 0, 0]} />
+                  <Bar dataKey="revenue" fill="#12834d" radius={[5, 5, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : <div className="notice">No expense or sale activity is recorded for your account yet.</div>}
         </div>
         <div className="panel">
           <h3>Crop-wise profit and loss</h3>
           <DataTable
             heads={['Crop', 'Expense', 'Revenue', 'Profit / Loss']}
-            rows={((data?.cropSummary && data.cropSummary.length) ? data.cropSummary : [
-              { crop: 'Tomato', expense: 7700, revenue: 15960, profit: 8260 },
-              { crop: 'Potato', expense: 5200, revenue: 11400, profit: 6200 },
-              { crop: 'Onion', expense: 4800, revenue: 9600, profit: 4800 },
-              { crop: 'Rice', expense: 5100, revenue: 8900, profit: 3800 }
-            ]).map(x => [x.crop, money(x.expense), money(x.revenue), money(x.profit)])}
+            rows={(data?.cropSummary || []).map(x => [x.crop, money(x.expense), money(x.revenue), money(x.profit)])}
           />
         </div>
       </div>
@@ -2281,11 +2286,14 @@ function LifecyclePage({ stage }) {
   );
 }
 
-function ColdStoragePage() {
+function ColdStoragePage({ user }) {
   const [records, setRecords] = useState([]);
   const [form, setForm] = useState({ produce: '', batch: '', quantity: '', temperature: '', chamber: '' });
   const load = useCallback(() => api('/cold-storage').then(setRecords).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
+
+  const canManage = ['admin', 'cold_storage'].includes(user?.role);
+  const canRelease = record => user?.role === 'admin' || String(record.owner?._id || record.owner) === String(user?.id);
 
   const save = async e => {
     e.preventDefault();
@@ -2313,12 +2321,12 @@ function ColdStoragePage() {
 
   return (
     <>
-      <Header eyebrow="POST-HARVEST" title="Cold Storage" sub="Manage produce batches, chambers, nearby facilities and storage rates (persisted in MongoDB)." />
+      <Header eyebrow="POST-HARVEST" title="Cold Storage" sub="Shared stock register: view recorded batches and values. Only the storage operator or administrator can add stock; only the owner or admin can release a batch." />
       <div className="panel">
         <h3>Nearby Cold Storages &amp; Storage Pricing</h3>
         <DataTable heads={['Facility', 'Location', 'Distance', 'Capacity', 'Temp Range', 'Rate (per kg)', 'Rate (per ton)']} rows={nearby} />
       </div>
-      <form className="panel" onSubmit={save}>
+      {canManage && <form className="panel" onSubmit={save}>
         <h3>Add cold-storage batch</h3>
         <div className="formgrid">
           <label>Produce<input required value={form.produce} onChange={e => setForm({ ...form, produce: e.target.value })} /></label>
@@ -2328,14 +2336,16 @@ function ColdStoragePage() {
           <label>Chamber<input value={form.chamber} onChange={e => setForm({ ...form, chamber: e.target.value })} /></label>
         </div>
         <button className="btn">Store batch</button>
-      </form>
+      </form>}
       <div className="panel">
         <h3>Stored batches (MongoDB)</h3>
         <DataTable
-          heads={['Produce', 'Batch', 'Quantity', 'Temperature', 'Chamber', 'Action']}
+          heads={['Produce', 'Batch', 'Quantity', 'Temperature', 'Chamber', 'Operator', 'Access']}
           rows={records.map(x => [
-            x.produce, x.batch, `${x.quantity} kg`, `${x.temperature} °C`, x.chamber || '—',
-            <button key={x._id} className="smallbtn danger" onClick={() => del(x._id)}>Release</button>
+            x.produce, x.batch, `${Number(x.quantity || 0).toLocaleString()} kg`, `${x.temperature} °C`, x.chamber || 'Not assigned', 'Storage operator',
+            canRelease(x)
+              ? <button key={x._id} className="smallbtn danger" onClick={() => del(x._id)}>Release</button>
+              : 'View only'
           ])}
         />
       </div>

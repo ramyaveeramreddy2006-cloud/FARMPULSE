@@ -175,7 +175,7 @@ app.post('/api/auth/login', rateLimitAuth, asyncHandler(async (req, res) => {
 
 app.post('/api/demo/login', rateLimitAuth, asyncHandler(async (req, res) => {
   if (!DEMO_MODE) return res.status(404).json({ message: 'Demo sign-in is disabled.' });
-  const demoUsers = { farmer: 'farmer@farmpulse.in', buyer: 'buyer@farmpulse.in', middleman: 'middleman@farmpulse.in', officer: 'officer@farmpulse.in', admin: 'admin@farmpulse.in' };
+  const demoUsers = { farmer: 'farmer@farmpulse.in', buyer: 'buyer@farmpulse.in', middleman: 'middleman@farmpulse.in', cold_storage: 'cold@farmpulse.in', officer: 'officer@farmpulse.in', admin: 'admin@farmpulse.in' };
   const email = demoUsers[String(req.body?.role || '').toLowerCase()];
   if (!email) return res.status(400).json({ message: 'Select a valid demo review role.' });
   const user = await User.findOne({ email, active: true });
@@ -207,21 +207,28 @@ app.delete('/api/auth/delete-account', auth, asyncHandler(async (req, res) => {
 // Dashboard aggregation
 app.get('/api/dashboard', auth, asyncHandler(async (req, res) => {
   const filter = req.user.role === 'admin' ? {} : { owner: req.user.id };
-  const orderFilter = req.user.role === 'admin' ? {} : req.user.role === 'farmer' ? { farmer: req.user.id } : { buyer: req.user.id };
-  const [farms, crops, expenses, sales, users, orders, listings, advisories, coldStorage, shipments, smsAlerts, lifecycleCount] = await Promise.all([
+  const orderFilter = req.user.role === 'admin' ? {} : req.user.role === 'farmer' ? { farmer: req.user.id } : req.user.role === 'buyer' ? { buyer: req.user.id } : {};
+  const lifecycleScope = req.user.role === 'admin' ? {} : { owner: req.user.id };
+  const [farms, crops, expenses, sales, orders, myOrders, listings, advisories, coldStorageBatches, shipmentRecords, lifecycleCount, smsAlerts, uploads] = await Promise.all([
     Farm.countDocuments(filter),
     Crop.find(filter),
     Expense.find(filter),
     Sale.find(filter),
-    User.countDocuments({ _id: req.user.id }),
     Order.countDocuments(orderFilter),
+    Order.countDocuments(req.user.role === 'admin' ? {} : { $or: [{ farmer: req.user.id }, { buyer: req.user.id }] }),
     Listing.countDocuments({ status: 'Open' }),
     Advisory.countDocuments(),
-    ColdStorageBatch.countDocuments({ owner: req.user.id }),
-    Shipment.countDocuments({ owner: req.user.id }),
+    ColdStorageBatch.find({}).populate('owner', 'role').sort({ createdAt: -1 }).limit(100).lean(),
+    Shipment.find({}).populate('owner', 'role').sort({ createdAt: -1 }).limit(100).lean(),
+    LifecycleRecord.countDocuments(lifecycleScope),
     SmsAlert.countDocuments({ owner: req.user.id }),
-    LifecycleRecord.countDocuments({ owner: req.user.id })
+    Upload.countDocuments({ owner: req.user.id })
   ]);
+  const activeOrders = await Order.countDocuments({ ...orderFilter, status: { $in: ['Pending', 'Accepted'] } });
+  const platformOrders = await Order.countDocuments({ status: { $in: ['Pending', 'Accepted'] } });
+  const coldStorage = coldStorageBatches.length;
+  const shipments = shipmentRecords.length;
+  const coldStorageQuantityKg = coldStorageBatches.reduce((sum, batch) => sum + (Number(batch.quantity) || 0), 0);
   const expenseTotal = expenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
   const revenue = sales.reduce((s, x) => s + (Number(x.quantityKg) || 0) * (Number(x.pricePerKg) || 0), 0);
   const cropSummary = crops.slice(0, 12).map(c => {
@@ -248,7 +255,9 @@ app.get('/api/dashboard', auth, asyncHandler(async (req, res) => {
 
   res.json({
     farms, crops: crops.length, expenseTotal, revenue, profit: revenue - expenseTotal,
-    users, orders, listings, advisories, coldStorage, shipments, smsAlerts, lifecycleCount,
+    orders: myOrders, platformOrders, activeOrders, listings, advisories, coldStorage, shipments, smsAlerts, lifecycleCount,
+    coldStorageQuantityKg, coldStorageBatches, shipmentRecords,
+    tracked: { farms, crops: crops.length, personalOrders: orders, platformOrders, activeOrders, openListings: listings, coldStorageBatches: coldStorage, coldStorageQuantityKg, shipments, smsAlerts, lifecycleRecords: lifecycleCount, uploads },
     cropSummary, monthly
   });
 }));
@@ -628,10 +637,9 @@ app.delete('/api/lifecycle/:id', auth, asyncHandler(async (req, res) => {
 }));
 
 app.get('/api/cold-storage', auth, asyncHandler(async (req, res) => {
-  const q = req.user.role === 'admin' ? {} : { owner: req.user.id };
-  res.json(await ColdStorageBatch.find(q).sort({ createdAt: -1 }).limit(500));
+  res.json(await ColdStorageBatch.find({}).populate('owner', 'role').sort({ createdAt: -1 }).limit(500));
 }));
-app.post('/api/cold-storage', auth, roles('farmer', 'cold_storage', 'admin'), asyncHandler(async (req, res) => {
+app.post('/api/cold-storage', auth, roles('cold_storage', 'admin'), asyncHandler(async (req, res) => {
   const { produce, batch, quantity, temperature, chamber } = req.body || {};
   if (!String(produce || '').trim() || !String(batch || '').trim() || !Number.isFinite(Number(quantity)) || Number(quantity) <= 0 || !Number.isFinite(Number(temperature))) return res.status(400).json({ message: 'Provide produce, batch, a positive quantity, and a valid temperature.' });
   res.status(201).json(await ColdStorageBatch.create({ owner: req.user.id, produce: String(produce).trim().slice(0, 100), batch: String(batch).trim().slice(0, 100), quantity: Number(quantity), temperature: Number(temperature), chamber: String(chamber || '').slice(0, 100) }));
@@ -644,8 +652,7 @@ app.delete('/api/cold-storage/:id', auth, roles('farmer', 'cold_storage', 'admin
 }));
 
 app.get('/api/transportation', auth, asyncHandler(async (req, res) => {
-  const q = req.user.role === 'admin' ? {} : { owner: req.user.id };
-  res.json(await Shipment.find(q).sort({ createdAt: -1 }).limit(500));
+  res.json(await Shipment.find({}).select('-driver').populate('owner', 'role').sort({ createdAt: -1 }).limit(500));
 }));
 app.post('/api/transportation', auth, roles('farmer', 'middleman', 'cold_storage', 'admin'), asyncHandler(async (req, res) => {
   const { batch, vehicle, from, to, driver, status } = req.body || {};

@@ -25,6 +25,16 @@ USER node
 EXPOSE 5001
 CMD ["node", "src/index.js"]
 
+# Optional crop model API for locally validated, sample-data predictions.
+FROM python:3.12-slim AS ml-runtime
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /app/ml
+COPY ml/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+COPY ml/api.py ml/train_crop_model.py ml/crop_model.pkl ./
+EXPOSE 8000
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
+
 # Static frontend served by nginx; API and asset requests proxy to the API service.
 FROM nginx:alpine AS web-runtime
 COPY --from=frontend-build /app/client/dist/ /usr/share/nginx/html/

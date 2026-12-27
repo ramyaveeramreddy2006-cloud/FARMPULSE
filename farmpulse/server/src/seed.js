@@ -8,6 +8,10 @@ import {
 } from './models.js';
 
 const LOCAL_MONGODB_URI = process.env.LOCAL_MONGODB_URI || 'mongodb://127.0.0.1:27017/farmpulse';
+if (process.env.DEMO_MODE !== 'true' || process.env.NODE_ENV === 'production' && process.env.DEMO_MODE !== 'true') {
+  console.log('Seeding disabled: demo accounts require an isolated review database with DEMO_MODE=true.');
+  process.exit(0);
+}
 
 async function connectDb() {
   const primaryUri = process.env.MONGODB_URI;
@@ -94,15 +98,15 @@ if (await Advisory.countDocuments() === 0) {
 
 if (await ColdStorageBatch.countDocuments() === 0) {
   await ColdStorageBatch.create([
-    { owner: users.farmer._id, produce: 'Tomato', batch: 'TOM-B4', quantity: 1200, temperature: 4, chamber: 'Chamber 2' },
-    { owner: users.farmer._id, produce: 'Potato', batch: 'POT-A1', quantity: 2500, temperature: 3, chamber: 'Chamber 1' }
+    { owner: users.cold_storage._id, produce: 'Tomato', batch: 'TOM-B4', quantity: 1200, temperature: 4, chamber: 'Chamber 2' },
+    { owner: users.cold_storage._id, produce: 'Potato', batch: 'POT-A1', quantity: 2500, temperature: 3, chamber: 'Chamber 1' }
   ]);
 }
 
 if (await Shipment.countDocuments() === 0) {
   await Shipment.create([
-    { owner: users.farmer._id, batch: 'TOM-B4', vehicle: 'Reefer Cold Truck (AC)', from: 'Kodad', to: 'Hyderabad Mandi', driver: 'Ramesh K', status: 'In transit' },
-    { owner: users.farmer._id, batch: 'POT-A1', vehicle: 'Bolero Agri Cargo', from: 'Suryapet', to: 'Nalgonda Hub', driver: 'Suresh P', status: 'Scheduled' }
+    { owner: users.middleman._id, batch: 'TOM-B4', vehicle: 'Reefer Cold Truck (AC)', from: 'Kodad', to: 'Hyderabad Mandi', driver: 'Ramesh K', status: 'In transit' },
+    { owner: users.middleman._id, batch: 'POT-A1', vehicle: 'Bolero Agri Cargo', from: 'Suryapet', to: 'Nalgonda Hub', driver: 'Suresh P', status: 'Scheduled' }
   ]);
 }
 
@@ -147,5 +151,5 @@ for (let di = 0; di < districts.length; di++) {
 }
 
 console.log('Seed complete for all 33 Telangana districts and demo collections.');
-console.log('Demo logins: farmer@farmpulse.in / farmer123 | buyer@farmpulse.in / buyer123 | middleman@farmpulse.in / middleman123 | cold@farmpulse.in / cold1234 | officer@farmpulse.in / officer123 | admin@farmpulse.in / admin123');
+console.log('Seeded demo roles. Credentials are only for isolated company-review instances; replace and disable before any publicly accessible production deployment.');
 await mongoose.disconnect();

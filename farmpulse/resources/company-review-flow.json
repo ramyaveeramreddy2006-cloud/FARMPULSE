@@ -1,0 +1,37 @@
+{
+  "title": "FarmPulse company review",
+  "reviewSteps": [
+    {
+      "title": "Start with the honest demo",
+      "path": "/review",
+      "action": "Review integration status before exploring seeded records."
+    },
+    {
+      "title": "Compare stakeholder roles",
+      "path": "/login",
+      "action": "Sign in with the role buttons on an isolated review instance only."
+    },
+    {
+      "title": "Walk through farmer records",
+      "path": "/dashboard",
+      "action": "Open farm, crop, soil, finance, and crop-suggestion workflows."
+    },
+    {
+      "title": "Review commerce and operations",
+      "path": "/marketplace",
+      "action": "Inspect listings, orders, cold storage, transport, and demo checkout disclosure."
+    },
+    {
+      "title": "Finish with release readiness",
+      "path": "/release-readiness",
+      "action": "Read privacy, deletion, support, external service, and store submission blockers."
+    }
+  ],
+  "demoRules": [
+    "Seeded demo accounts and records are not production accounts or customer data.",
+    "Never publish demo passwords as a substitute for private reviewer access.",
+    "Checkout does not process payment; SMS messages are not sent.",
+    "Leaf-photo uploads do not generate disease diagnoses.",
+    "Crop model output uses sample agronomic data and is indicative only."
+  ]
+}

@@ -16,7 +16,12 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'local-development-only-change-me');
+if (!JWT_SECRET || (process.env.NODE_ENV === 'production' && JWT_SECRET.length < 32)) {
+  console.error('Set JWT_SECRET to a random value with at least 32 characters before production startup.');
+  process.exit(1);
+}
+const DEMO_MODE = process.env.DEMO_MODE === 'true';
 const ML_API_URL = process.env.ML_API_URL || 'http://127.0.0.1:8000';
 const LOCAL_MONGODB_URI = process.env.LOCAL_MONGODB_URI || 'mongodb://127.0.0.1:27017/farmpulse';
 
@@ -36,19 +41,25 @@ const allowedOrigins = new Set([...defaultOrigins, ...configuredOrigins]);
 
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || allowedOrigins.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    if (!origin || allowedOrigins.has(origin) || (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))) {
       return cb(null, true);
     }
     return cb(null, false);
   }
 }));
-app.use(express.json({ limit: '8mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=(self)');
+  next();
+});
 app.use('/data', express.static(path.resolve(__dirname, '../data')));
 
 const uploadDir = path.resolve(__dirname, '../uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
-app.use('/uploads', express.static(uploadDir));
-
 const normRole = r => String(r || 'farmer').trim().toLowerCase();
 
 const sign = u => jwt.sign(
@@ -59,12 +70,25 @@ const sign = u => jwt.sign(
 
 const asyncHandler = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-function auth(req, res, next) {
+const loginAttempts = new Map();
+function rateLimitAuth(req, res, next) {
+  const now = Date.now();
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const attempts = (loginAttempts.get(key) || []).filter(time => now - time < 15 * 60 * 1000);
+  if (attempts.length >= 20) return res.status(429).json({ message: 'Too many sign-in attempts. Wait 15 minutes and try again.' });
+  attempts.push(now);
+  loginAttempts.set(key, attempts);
+  next();
+}
+
+async function auth(req, res, next) {
   try {
     const token = (req.headers.authorization || '').replace(/^Bearer /, '');
     if (!token) return res.status(401).json({ message: 'Please log in' });
     const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = { ...decoded, role: normRole(decoded.role) };
+    const activeUser = await User.findById(decoded.id).select('name role active');
+    if (!activeUser?.active) return res.status(401).json({ message: 'Account is missing or disabled. Please sign in again.' });
+    req.user = { id: String(activeUser._id), name: activeUser.name, role: normRole(activeUser.role) };
     next();
   } catch {
     return res.status(401).json({ message: 'Session expired. Please log in again.' });
@@ -81,6 +105,16 @@ const roles = (...r) => {
 
 const isValidId = id => mongoose.Types.ObjectId.isValid(id);
 
+app.get('/uploads/:filename', auth, asyncHandler(async (req, res) => {
+  const filename = path.basename(req.params.filename);
+  if (!/^[0-9]+-[A-Za-z0-9._-]+$/.test(filename)) return res.sendStatus(404);
+  const q = req.user.role === 'admin' ? { filename } : { filename, owner: req.user.id };
+  if (!await Upload.exists(q)) return res.sendStatus(404);
+  return res.sendFile(path.join(uploadDir, filename), err => { if (err && !res.headersSent) res.sendStatus(404); });
+}));
+
+app.get('/api/demo/status', (req, res) => res.json({ demoMode: DEMO_MODE, demoAccounts: DEMO_MODE, warning: 'Demo accounts and records are for evaluation only. Never use demo credentials in production.' }));
+
 app.get('/api/health', async (req, res) => {
   let mlOnline = false;
   try {
@@ -95,28 +129,33 @@ app.get('/api/health', async (req, res) => {
     service: 'FarmPulse API',
     database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
     dbMode,
-    mlApi: mlOnline ? 'connected' : 'offline'
+    mlApi: mlOnline ? 'connected' : 'offline',
+    demoMode: DEMO_MODE
   });
 });
 
 // Auth routes
-app.post('/api/auth/register', asyncHandler(async (req, res) => {
-  const { name, email, phone, password, role = 'farmer', district = 'Hyderabad' } = req.body || {};
+app.post('/api/auth/register', rateLimitAuth, asyncHandler(async (req, res) => {
+  const { name, email, phone, password, role = 'farmer', district = 'Hyderabad', privacyConsent } = req.body || {};
+  if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ message: 'Enter a name, email, and password of at least 10 characters.' });
   const cleanEmail = String(email || '').trim().toLowerCase();
   const allowedRoles = ['farmer', 'buyer', 'middleman', 'officer', 'cold_storage'];
-  if (!name?.trim() || !cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !password || String(password).length < 8 || !allowedRoles.includes(role)) {
-    return res.status(400).json({ message: 'Enter name, valid email and password (at least 8 characters). Choose a valid role.' });
+  if (!name.trim() || !cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || password.length < 10 || !allowedRoles.includes(role)) {
+    return res.status(400).json({ message: 'Enter a name, valid email, password of at least 10 characters, and a valid role.' });
   }
+  if (privacyConsent !== true) return res.status(400).json({ message: 'Confirm that you have reviewed the privacy notice before creating an account.' });
   if (await User.findOne({ email: cleanEmail })) {
     return res.status(409).json({ message: 'Email already registered' });
   }
   const u = await User.create({
     name: name.trim(),
     email: cleanEmail,
-    phone: phone ? String(phone).trim() : '',
-    district: district ? String(district).trim() : 'Hyderabad',
+    phone: phone ? String(phone).trim().slice(0, 30) : '',
+    district: district ? String(district).trim().slice(0, 80) : 'Hyderabad',
     role,
-    passwordHash: await bcrypt.hash(String(password), 12)
+    passwordHash: await bcrypt.hash(password, 12),
+    privacyNoticeVersion: 'review-draft-2026-12',
+    privacyAcceptedAt: new Date()
   });
   res.status(201).json({
     token: sign(u),
@@ -124,16 +163,24 @@ app.post('/api/auth/register', asyncHandler(async (req, res) => {
   });
 }));
 
-app.post('/api/auth/login', asyncHandler(async (req, res) => {
+app.post('/api/auth/login', rateLimitAuth, asyncHandler(async (req, res) => {
   const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
   const u = await User.findOne({ email: cleanEmail });
+  if (!DEMO_MODE && cleanEmail.endsWith('@farmpulse.in')) return res.status(401).json({ message: 'Shared review accounts are disabled outside isolated demo mode.' });
   if (!u || !u.active || !(await bcrypt.compare(String(req.body?.password || ''), u.passwordHash))) {
     return res.status(401).json({ message: 'Invalid email or password, or account disabled' });
   }
-  res.json({
-    token: sign(u),
-    user: { id: u._id, name: u.name, email: u.email, role: normRole(u.role), district: u.district }
-  });
+  res.json({ token: sign(u), user: { id: u._id, name: u.name, email: u.email, role: normRole(u.role), district: u.district } });
+}));
+
+app.post('/api/demo/login', rateLimitAuth, asyncHandler(async (req, res) => {
+  if (!DEMO_MODE) return res.status(404).json({ message: 'Demo sign-in is disabled.' });
+  const demoUsers = { farmer: 'farmer@farmpulse.in', buyer: 'buyer@farmpulse.in', middleman: 'middleman@farmpulse.in', officer: 'officer@farmpulse.in', admin: 'admin@farmpulse.in' };
+  const email = demoUsers[String(req.body?.role || '').toLowerCase()];
+  if (!email) return res.status(400).json({ message: 'Select a valid demo review role.' });
+  const user = await User.findOne({ email, active: true });
+  if (!user) return res.status(503).json({ message: 'Demo account is unavailable. Seed only an isolated review database.' });
+  res.json({ token: sign(user), user: { id: user._id, name: user.name, email: user.email, role: normRole(user.role), district: user.district }, demoMode: true, warning: 'Isolated company-review account only. Do not use with real personal or farm data.' });
 }));
 
 app.get('/api/auth/me', auth, asyncHandler(async (req, res) => {
@@ -142,23 +189,38 @@ app.get('/api/auth/me', auth, asyncHandler(async (req, res) => {
   res.json(u);
 }));
 
+app.delete('/api/auth/delete-account', auth, asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+  const uploads = await Upload.find({ owner: userId }).select('filename');
+  await Promise.all([
+    Farm.deleteMany({ owner: userId }), Soil.deleteMany({ owner: userId }), Crop.deleteMany({ owner: userId }),
+    Expense.deleteMany({ owner: userId }), Sale.deleteMany({ owner: userId }), Listing.deleteMany({ owner: userId }),
+    Order.deleteMany({ $or: [{ farmer: userId }, { buyer: userId }] }), Advisory.deleteMany({ author: userId }),
+    Upload.deleteMany({ owner: userId }), LifecycleRecord.deleteMany({ owner: userId }), ColdStorageBatch.deleteMany({ owner: userId }),
+    Shipment.deleteMany({ owner: userId }), SmsAlert.deleteMany({ owner: userId }), ChatMessage.deleteMany({ owner: userId })
+  ]);
+  for (const item of uploads) await fs.promises.unlink(path.join(uploadDir, item.filename)).catch(() => {});
+  await User.deleteOne({ _id: userId });
+  res.json({ deleted: true, message: 'Your account and app records were deleted.' });
+}));
+
 // Dashboard aggregation
 app.get('/api/dashboard', auth, asyncHandler(async (req, res) => {
-  const filter = req.user.role === 'farmer' ? { owner: req.user.id } : {};
-  const orderFilter = req.user.role === 'farmer' ? { farmer: req.user.id } : req.user.role === 'buyer' ? { buyer: req.user.id } : {};
+  const filter = req.user.role === 'admin' ? {} : { owner: req.user.id };
+  const orderFilter = req.user.role === 'admin' ? {} : req.user.role === 'farmer' ? { farmer: req.user.id } : { buyer: req.user.id };
   const [farms, crops, expenses, sales, users, orders, listings, advisories, coldStorage, shipments, smsAlerts, lifecycleCount] = await Promise.all([
     Farm.countDocuments(filter),
     Crop.find(filter),
     Expense.find(filter),
     Sale.find(filter),
-    User.countDocuments(),
+    User.countDocuments({ _id: req.user.id }),
     Order.countDocuments(orderFilter),
     Listing.countDocuments({ status: 'Open' }),
     Advisory.countDocuments(),
-    ColdStorageBatch.countDocuments(),
-    Shipment.countDocuments(),
-    SmsAlert.countDocuments(),
-    LifecycleRecord.countDocuments()
+    ColdStorageBatch.countDocuments({ owner: req.user.id }),
+    Shipment.countDocuments({ owner: req.user.id }),
+    SmsAlert.countDocuments({ owner: req.user.id }),
+    LifecycleRecord.countDocuments({ owner: req.user.id })
   ]);
   const expenseTotal = expenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
   const revenue = sales.reduce((s, x) => s + (Number(x.quantityKg) || 0) * (Number(x.pricePerKg) || 0), 0);
@@ -195,14 +257,23 @@ app.get('/api/dashboard', auth, asyncHandler(async (req, res) => {
 const resources = { farms: Farm, soils: Soil, crops: Crop, expenses: Expense, sales: Sale };
 for (const [key, Model] of Object.entries(resources)) {
   app.get('/api/' + key, auth, asyncHandler(async (req, res) => {
-    const q = req.user.role === 'farmer' ? { owner: req.user.id } : {};
-    res.json(await Model.find(q).sort({ createdAt: -1 }));
+    const q = req.user.role === 'admin' ? {} : { owner: req.user.id };
+    res.json(await Model.find(q).sort({ createdAt: -1 }).limit(500));
   }));
 
   app.post('/api/' + key, auth, roles('farmer', 'admin'), asyncHandler(async (req, res) => {
-    const payload = { ...req.body, owner: req.user.id };
+    const allowedFields = {
+      farms: ['name', 'location', 'district', 'areaAcres', 'irrigation'],
+      soils: ['farm', 'ph', 'nitrogen', 'phosphorus', 'potassium', 'testedOn'],
+      crops: ['farm', 'name', 'season', 'sowingDate', 'areaAcres', 'status'],
+      expenses: ['crop', 'category', 'amount', 'date', 'note'],
+      sales: ['crop', 'quantityKg', 'pricePerKg', 'buyerName', 'date']
+    }[key];
+    const payload = Object.fromEntries(Object.entries(req.body || {}).filter(([field]) => allowedFields.includes(field)));
+    payload.owner = req.user.id;
     if (key === 'soils' && !payload.testedOn) payload.testedOn = new Date();
     if ((key === 'expenses' || key === 'sales') && !payload.date) payload.date = new Date();
+    for (const [field, value] of Object.entries(payload)) if (typeof value === 'string' && value.length > 2000) return res.status(400).json({ message: 'Text fields must be 2,000 characters or fewer.' });
     const doc = await Model.create(payload);
     res.status(201).json(doc);
   }));
@@ -210,7 +281,16 @@ for (const [key, Model] of Object.entries(resources)) {
   app.put('/api/' + key + '/:id', auth, roles('farmer', 'admin'), asyncHandler(async (req, res) => {
     if (!isValidId(req.params.id)) return res.status(400).json({ message: 'Invalid record ID' });
     const q = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, owner: req.user.id };
-    const d = await Model.findOneAndUpdate(q, req.body, { new: true, runValidators: true });
+    const fields = {
+      farms: ['name', 'location', 'district', 'areaAcres', 'irrigation'],
+      soils: ['farm', 'ph', 'nitrogen', 'phosphorus', 'potassium', 'testedOn'],
+      crops: ['farm', 'name', 'season', 'sowingDate', 'areaAcres', 'status'],
+      expenses: ['crop', 'category', 'amount', 'date', 'note'],
+      sales: ['crop', 'quantityKg', 'pricePerKg', 'buyerName', 'date']
+    }[key];
+    const changes = Object.fromEntries(Object.entries(req.body || {}).filter(([field]) => fields.includes(field)));
+    for (const [field, value] of Object.entries(changes)) if (typeof value === 'string' && value.length > 2000) return res.status(400).json({ message: 'Text fields must be 2,000 characters or fewer.' });
+    const d = await Model.findOneAndUpdate(q, changes, { new: true, runValidators: true, strict: true });
     d ? res.json(d) : res.status(404).json({ message: 'Record not found' });
   }));
 
@@ -341,29 +421,29 @@ app.get('/api/weather', asyncHandler(async (req, res) => {
 // Market prices
 app.get('/api/market/prices', asyncHandler(async (req, res) => {
   const q = {};
-  if (req.query.district && req.query.district !== 'All') q.district = req.query.district;
-  if (req.query.crop && req.query.crop !== 'All') q.crop = req.query.crop;
-  res.json(await MarketPrice.find(q).sort({ date: 1 }).limit(5000));
+  if (req.query.district && req.query.district !== 'All') q.district = String(req.query.district).slice(0, 100);
+  if (req.query.crop && req.query.crop !== 'All') q.crop = String(req.query.crop).slice(0, 100);
+  res.json(await MarketPrice.find(q).sort({ date: 1 }).limit(1000));
 }));
 
 // Listings & Orders
 app.get('/api/listings', asyncHandler(async (req, res) => {
-  res.json(await Listing.find({ status: 'Open' }).populate('owner', 'name district').sort({ createdAt: -1 }));
+  res.json(await Listing.find({ status: 'Open' }).populate('owner', 'name district').sort({ createdAt: -1 }).limit(500));
 }));
 
 app.post('/api/listings', auth, roles('farmer', 'admin'), asyncHandler(async (req, res) => {
   const { cropName, quantityKg, pricePerKg, location, district, description } = req.body || {};
-  if (!cropName?.trim() || Number(quantityKg) <= 0 || Number(pricePerKg) <= 0) {
+  if (typeof cropName !== 'string' || !cropName.trim() || !Number.isFinite(Number(quantityKg)) || Number(quantityKg) <= 0 || !Number.isFinite(Number(pricePerKg)) || Number(pricePerKg) <= 0) {
     return res.status(400).json({ message: 'Provide crop name, positive quantity (kg), and positive price per kg.' });
   }
   const doc = await Listing.create({
     owner: req.user.id,
-    cropName: cropName.trim(),
+    cropName: cropName.trim().slice(0, 100),
     quantityKg: Number(quantityKg),
     pricePerKg: Number(pricePerKg),
-    location: location || '',
-    district: district || 'Hyderabad',
-    description: description || ''
+    location: String(location || '').slice(0, 150),
+    district: String(district || 'Hyderabad').slice(0, 80),
+    description: String(description || '').slice(0, 2000)
   });
   res.status(201).json(await doc.populate('owner', 'name district'));
 }));
@@ -375,7 +455,7 @@ app.delete('/api/listings/:id', auth, roles('farmer', 'admin'), asyncHandler(asy
   doc ? res.json({ ok: true }) : res.status(404).json({ message: 'Listing not found' });
 }));
 
-app.post('/api/orders', auth, roles('buyer', 'farmer', 'middleman', 'officer', 'cold_storage', 'admin'), asyncHandler(async (req, res) => {
+app.post('/api/orders', auth, roles('buyer', 'farmer', 'middleman', 'admin'), asyncHandler(async (req, res) => {
   const qty = Number(req.body?.quantityKg);
   if (!isValidId(req.body?.listing) || !Number.isFinite(qty) || qty <= 0) {
     return res.status(400).json({ message: 'Provide a valid listing and positive quantity.' });
@@ -389,14 +469,14 @@ app.post('/api/orders', auth, roles('buyer', 'farmer', 'middleman', 'officer', '
     buyer: req.user.id,
     farmer: listing.owner,
     quantityKg: qty,
-    message: req.body.message || 'Order from FarmPulse'
+    message: String(req.body.message || 'Order from FarmPulse').slice(0, 1000)
   });
   res.status(201).json(order);
 }));
 
 app.get('/api/orders', auth, asyncHandler(async (req, res) => {
-  const q = req.user.role === 'farmer' ? { farmer: req.user.id } : req.user.role === 'buyer' ? { buyer: req.user.id } : {};
-  res.json(await Order.find(q).populate('listing').populate('buyer', 'name').populate('farmer', 'name').sort({ createdAt: -1 }));
+  const q = req.user.role === 'admin' ? {} : { $or: [{ farmer: req.user.id }, { buyer: req.user.id }] };
+  res.json(await Order.find(q).populate('listing').populate('buyer', 'name').populate('farmer', 'name').sort({ createdAt: -1 }).limit(500));
 }));
 
 app.patch('/api/orders/:id', auth, roles('farmer', 'admin'), asyncHandler(async (req, res) => {
@@ -424,13 +504,15 @@ app.patch('/api/orders/:id', auth, roles('farmer', 'admin'), asyncHandler(async 
 // Advisories
 app.get('/api/advisories', asyncHandler(async (req, res) => {
   const q = req.query.district && req.query.district !== 'All'
-    ? { $or: [{ district: req.query.district }, { district: 'All' }] }
+    ? { $or: [{ district: String(req.query.district).slice(0, 100) }, { district: 'All' }] }
     : {};
-  res.json(await Advisory.find(q).populate('author', 'name').sort({ createdAt: -1 }));
+  res.json(await Advisory.find(q).populate('author', 'name').sort({ createdAt: -1 }).limit(500));
 }));
 
 app.post('/api/advisories', auth, roles('officer', 'admin'), asyncHandler(async (req, res) => {
-  res.status(201).json(await Advisory.create({ ...req.body, author: req.user.id }));
+  const { title, body, crop, district, language } = req.body || {};
+  if (typeof title !== 'string' || !title.trim() || typeof body !== 'string' || !body.trim()) return res.status(400).json({ message: 'Advisory title and details are required.' });
+  res.status(201).json(await Advisory.create({ title: title.trim().slice(0, 200), body: body.trim().slice(0, 5000), crop: String(crop || 'All crops').slice(0, 100), district: String(district || 'All').slice(0, 100), language: String(language || 'English').slice(0, 40), author: req.user.id }));
 }));
 
 app.delete('/api/advisories/:id', auth, roles('officer', 'admin'), asyncHandler(async (req, res) => {
@@ -441,7 +523,7 @@ app.delete('/api/advisories/:id', auth, roles('officer', 'admin'), asyncHandler(
 
 // Admin
 app.get('/api/admin/users', auth, roles('admin'), asyncHandler(async (req, res) => {
-  res.json(await User.find().select('-passwordHash').sort({ createdAt: -1 }));
+  res.json(await User.find().select('-passwordHash').sort({ createdAt: -1 }).limit(1000));
 }));
 
 app.patch('/api/admin/users/:id/active', auth, roles('admin'), asyncHandler(async (req, res) => {
@@ -451,12 +533,14 @@ app.patch('/api/admin/users/:id/active', auth, roles('admin'), asyncHandler(asyn
 }));
 
 app.get('/api/admin/stats', auth, roles('officer', 'admin'), asyncHandler(async (req, res) => {
+  const ownerScope = req.user.role === 'admin' ? {} : { owner: req.user.id };
+  const orderScope = req.user.role === 'admin' ? {} : { $or: [{ farmer: req.user.id }, { buyer: req.user.id }] };
   res.json({
     farmers: await User.countDocuments({ role: 'farmer' }),
     buyers: await User.countDocuments({ role: 'buyer' }),
-    farms: await Farm.countDocuments(),
-    advisories: await Advisory.countDocuments(),
-    orders: await Order.countDocuments(),
+    farms: await Farm.countDocuments(ownerScope),
+    advisories: await Advisory.countDocuments(req.user.role === 'admin' ? {} : { author: req.user.id }),
+    orders: await Order.countDocuments(orderScope),
     districts: 33
   });
 }));
@@ -476,16 +560,14 @@ const uploader = multer({
 });
 
 app.get('/api/disease/scans', auth, asyncHandler(async (req, res) => {
-  const q = req.user.role === 'farmer' ? { owner: req.user.id } : {};
+  const q = req.user.role === 'admin' ? {} : { owner: req.user.id };
   const docs = await Upload.find(q).sort({ createdAt: -1 }).limit(20);
   res.json(docs.map(d => ({ ...d.toObject(), imageUrl: '/uploads/' + d.filename })));
 }));
 
 app.post('/api/disease/scan', auth, roles('farmer', 'officer', 'admin'), uploader.single('image'), asyncHandler(async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'Upload a JPG, PNG or WEBP image under 8 MB' });
-  const note = process.env.PLANT_HEALTH_API_KEY
-    ? 'Provider key detected, but provider adapter must be configured and validated before clinical-style results are enabled.'
-    : 'Image uploaded successfully. A verified plant-disease model/API is not configured yet, so no disease label is being guessed.';
+  const note = 'Image stored for your review only. FarmPulse did not run a validated disease-detection model and provides no diagnosis.';
   const record = await Upload.create({
     owner: req.user.id,
     filename: req.file.filename,
@@ -520,69 +602,81 @@ app.get('/api/districts', (req, res) => {
 });
 
 // Advanced Phase: Lifecycle, Cold Storage, Transportation
-app.get('/api/lifecycle', asyncHandler(async (req, res) => {
-  const q = req.query.stage ? { stage: req.query.stage } : {};
-  res.json(await LifecycleRecord.find(q).sort({ createdAt: -1 }));
+app.get('/api/lifecycle', auth, asyncHandler(async (req, res) => {
+  const q = { ...(req.user.role === 'admin' ? {} : { owner: req.user.id }), ...(req.query.stage ? { stage: String(req.query.stage).slice(0, 100) } : {}) };
+  res.json(await LifecycleRecord.find(q).sort({ createdAt: -1 }).limit(500));
 }));
-app.post('/api/lifecycle', asyncHandler(async (req, res) => {
-  res.status(201).json(await LifecycleRecord.create(req.body));
+app.post('/api/lifecycle', auth, asyncHandler(async (req, res) => {
+  const { stage, crop, date, status, notes } = req.body || {};
+  if (!stage?.trim() || !crop?.trim() || !date) return res.status(400).json({ message: 'Stage, crop, and date are required.' });
+  res.status(201).json(await LifecycleRecord.create({ owner: req.user.id, stage: stage.trim().slice(0, 100), crop: crop.trim().slice(0, 100), date, status: status || 'Planned', notes: String(notes || '').slice(0, 2000) }));
 }));
-app.patch('/api/lifecycle/:id', asyncHandler(async (req, res) => {
+app.patch('/api/lifecycle/:id', auth, asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) return res.status(400).json({ message: 'Invalid ID' });
-  const d = await LifecycleRecord.findByIdAndUpdate(req.params.id, { status: req.body.status, notes: req.body.notes }, { new: true });
+  const q = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, owner: req.user.id };
+  const changes = {};
+  if (typeof req.body.status === 'string' && ['Planned', 'In progress', 'Completed', 'Delayed'].includes(req.body.status)) changes.status = req.body.status;
+  if (typeof req.body.notes === 'string') changes.notes = req.body.notes.slice(0, 2000);
+  const d = await LifecycleRecord.findOneAndUpdate(q, changes, { new: true, runValidators: true });
   d ? res.json(d) : res.status(404).json({ message: 'Record not found' });
 }));
-app.delete('/api/lifecycle/:id', asyncHandler(async (req, res) => {
+app.delete('/api/lifecycle/:id', auth, asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) return res.status(400).json({ message: 'Invalid ID' });
-  await LifecycleRecord.findByIdAndDelete(req.params.id);
-  res.json({ ok: true });
+  const q = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, owner: req.user.id };
+  const deleted = await LifecycleRecord.findOneAndDelete(q);
+  deleted ? res.json({ ok: true }) : res.status(404).json({ message: 'Record not found' });
 }));
 
-app.get('/api/cold-storage', asyncHandler(async (req, res) => {
-  res.json(await ColdStorageBatch.find().sort({ createdAt: -1 }));
+app.get('/api/cold-storage', auth, asyncHandler(async (req, res) => {
+  const q = req.user.role === 'admin' ? {} : { owner: req.user.id };
+  res.json(await ColdStorageBatch.find(q).sort({ createdAt: -1 }).limit(500));
 }));
-app.post('/api/cold-storage', asyncHandler(async (req, res) => {
-  res.status(201).json(await ColdStorageBatch.create(req.body));
+app.post('/api/cold-storage', auth, roles('farmer', 'cold_storage', 'admin'), asyncHandler(async (req, res) => {
+  const { produce, batch, quantity, temperature, chamber } = req.body || {};
+  if (!String(produce || '').trim() || !String(batch || '').trim() || !Number.isFinite(Number(quantity)) || Number(quantity) <= 0 || !Number.isFinite(Number(temperature))) return res.status(400).json({ message: 'Provide produce, batch, a positive quantity, and a valid temperature.' });
+  res.status(201).json(await ColdStorageBatch.create({ owner: req.user.id, produce: String(produce).trim().slice(0, 100), batch: String(batch).trim().slice(0, 100), quantity: Number(quantity), temperature: Number(temperature), chamber: String(chamber || '').slice(0, 100) }));
 }));
-app.delete('/api/cold-storage/:id', asyncHandler(async (req, res) => {
+app.delete('/api/cold-storage/:id', auth, roles('farmer', 'cold_storage', 'admin'), asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) return res.status(400).json({ message: 'Invalid ID' });
-  await ColdStorageBatch.findByIdAndDelete(req.params.id);
-  res.json({ ok: true });
+  const q = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, owner: req.user.id };
+  const deleted = await ColdStorageBatch.findOneAndDelete(q);
+  deleted ? res.json({ ok: true }) : res.status(404).json({ message: 'Record not found' });
 }));
 
-app.get('/api/transportation', asyncHandler(async (req, res) => {
-  res.json(await Shipment.find().sort({ createdAt: -1 }));
+app.get('/api/transportation', auth, asyncHandler(async (req, res) => {
+  const q = req.user.role === 'admin' ? {} : { owner: req.user.id };
+  res.json(await Shipment.find(q).sort({ createdAt: -1 }).limit(500));
 }));
-app.post('/api/transportation', asyncHandler(async (req, res) => {
-  res.status(201).json(await Shipment.create(req.body));
+app.post('/api/transportation', auth, roles('farmer', 'middleman', 'cold_storage', 'admin'), asyncHandler(async (req, res) => {
+  const { batch, vehicle, from, to, driver, status } = req.body || {};
+  if (![batch, vehicle, from, to].every(v => typeof v === 'string' && v.trim())) return res.status(400).json({ message: 'Batch, vehicle, origin, and destination are required.' });
+  res.status(201).json(await Shipment.create({ owner: req.user.id, batch: batch.trim().slice(0, 100), vehicle: vehicle.trim().slice(0, 100), from: from.trim().slice(0, 150), to: to.trim().slice(0, 150), driver: String(driver || '').slice(0, 100), status: ['Scheduled', 'In transit', 'Delivered', 'Delayed'].includes(status) ? status : 'Scheduled' }));
 }));
-app.patch('/api/transportation/:id', asyncHandler(async (req, res) => {
+app.patch('/api/transportation/:id', auth, roles('farmer', 'middleman', 'cold_storage', 'admin'), asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) return res.status(400).json({ message: 'Invalid ID' });
-  const d = await Shipment.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true });
+  if (!['Scheduled', 'In transit', 'Delivered', 'Delayed'].includes(req.body?.status)) return res.status(400).json({ message: 'Invalid shipment status.' });
+  const q = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, owner: req.user.id };
+  const d = await Shipment.findOneAndUpdate(q, { status: req.body.status }, { new: true, runValidators: true });
   d ? res.json(d) : res.status(404).json({ message: 'Shipment not found' });
 }));
-app.delete('/api/transportation/:id', asyncHandler(async (req, res) => {
+app.delete('/api/transportation/:id', auth, roles('farmer', 'middleman', 'cold_storage', 'admin'), asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) return res.status(400).json({ message: 'Invalid ID' });
-  await Shipment.findByIdAndDelete(req.params.id);
-  res.json({ ok: true });
+  const q = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, owner: req.user.id };
+  const deleted = await Shipment.findOneAndDelete(q);
+  deleted ? res.json({ ok: true }) : res.status(404).json({ message: 'Shipment not found' });
 }));
 
 // SMS / Alert Gateway
-app.get('/api/alerts/sms', asyncHandler(async (req, res) => {
-  res.json(await SmsAlert.find().sort({ createdAt: -1 }).limit(50));
+app.get('/api/alerts/sms', auth, asyncHandler(async (req, res) => {
+  const q = req.user.role === 'admin' ? {} : { owner: req.user.id };
+  res.json(await SmsAlert.find(q).sort({ createdAt: -1 }).limit(50));
 }));
-app.post('/api/alerts/sms', asyncHandler(async (req, res) => {
+app.post('/api/alerts/sms', auth, asyncHandler(async (req, res) => {
   const { order = 'DEMO', phone = 'Not provided', channels = 'sms', message = '' } = req.body || {};
-  const configured = Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) || process.env.MSG91_AUTH_KEY);
-  const status = configured ? 'provider-configured' : 'queued-demo';
-  const doc = await SmsAlert.create({ order, phone, channels, message, status });
-  res.status(201).json({
-    alert: doc,
-    providerConfigured: configured,
-    note: configured
-      ? 'Ready to dispatch via configured SMS provider.'
-      : 'Saved to MongoDB alert log (demo mode). Add TWILIO_* or MSG91_AUTH_KEY in server/.env for live SMS.'
-  });
+  const providerConfigured = Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) || process.env.MSG91_AUTH_KEY);
+  const status = 'queued-demo';
+  const doc = await SmsAlert.create({ owner: req.user.id, order: String(order).slice(0, 100), phone: String(phone).slice(0, 30), channels: String(channels).slice(0, 50), message: String(message).slice(0, 1000), status });
+  res.status(201).json({ alert: doc, providerConfigured: false, note: providerConfigured ? 'Provider credentials exist, but a verified send adapter is not implemented. No SMS was sent.' : 'Saved to your MongoDB demo log. No SMS was sent.' });
 }));
 
 // Live Mandi Price API with fallback
@@ -603,17 +697,17 @@ app.get('/api/market/live-prices', asyncHandler(async (req, res) => {
 }));
 
 // Multi-role Chat
-app.get('/api/chat', asyncHandler(async (req, res) => {
-  const q = req.query.room ? { room: req.query.room } : {};
+app.get('/api/chat', auth, asyncHandler(async (req, res) => {
+  const q = { ...(req.query.room ? { room: String(req.query.room).slice(0, 100) } : {}), ...(req.user.role === 'admin' ? {} : { owner: req.user.id }) };
   res.json(await ChatMessage.find(q).sort({ createdAt: 1 }).limit(100));
 }));
-app.post('/api/chat', asyncHandler(async (req, res) => {
-  const { sender = 'User', role = 'Farmer', text = '', room = 'general' } = req.body || {};
-  if (!String(text).trim()) return res.status(400).json({ message: 'Message required' });
-  res.status(201).json(await ChatMessage.create({ sender, role, text: String(text).trim(), room }));
+app.post('/api/chat', auth, asyncHandler(async (req, res) => {
+  const { text = '', room = 'general' } = req.body || {};
+  if (!String(text).trim() || String(text).length > 2000) return res.status(400).json({ message: 'Message is required and must be under 2,000 characters.' });
+  res.status(201).json(await ChatMessage.create({ owner: req.user.id, sender: req.user.name, role: req.user.role, text: String(text).trim(), room: String(room).slice(0, 100) }));
 }));
 
-app.get('/api/advanced/status', asyncHandler(async (req, res) => {
+app.get('/api/advanced/status', auth, roles('officer', 'admin'), asyncHandler(async (req, res) => {
   let mlOnline = false;
   try {
     const ctrl = new AbortController();
@@ -634,12 +728,12 @@ app.get('/api/advanced/status', asyncHandler(async (req, res) => {
     gpsMap: true,
     realtimeChat: true,
     counts: {
-      lifecycle: await LifecycleRecord.countDocuments(),
-      coldStorage: await ColdStorageBatch.countDocuments(),
-      shipments: await Shipment.countDocuments(),
-      smsAlerts: await SmsAlert.countDocuments(),
-      chatMessages: await ChatMessage.countDocuments(),
-      uploads: await Upload.countDocuments()
+      lifecycle: await LifecycleRecord.countDocuments({ owner: req.user.id }),
+      coldStorage: await ColdStorageBatch.countDocuments({ owner: req.user.id }),
+      shipments: await Shipment.countDocuments({ owner: req.user.id }),
+      smsAlerts: await SmsAlert.countDocuments({ owner: req.user.id }),
+      chatMessages: await ChatMessage.countDocuments({ owner: req.user.id }),
+      uploads: await Upload.countDocuments({ owner: req.user.id })
     }
   });
 }));

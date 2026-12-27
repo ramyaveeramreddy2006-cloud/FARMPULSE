@@ -39,6 +39,8 @@ const pages = [
   ['Booking Reports', '/reports', 'reports'],
   ['District Agriculture Analytics', '/district-analytics', 'district-analytics'],
   ['Dataset & AI Training Centre', '/dataset-lab', 'dataset-lab'],
+  ['Company Review Demo', '/review', 'review'],
+  ['Release Readiness', '/release-readiness', 'release-readiness'],
   ['1. Land Selection', '/lifecycle/land-selection', 'lifecycle'],
   ['2. Soil Testing', '/lifecycle/soil-testing', 'lifecycle'],
   ['3. Land Preparation', '/lifecycle/land-preparation', 'lifecycle'],
@@ -126,13 +128,7 @@ const langs = {
   }
 };
 
-const demoAccounts = [
-  ['Farmer', 'farmer@farmpulse.in', 'farmer123'],
-  ['Buyer', 'buyer@farmpulse.in', 'buyer123'],
-  ['Middleman', 'middleman@farmpulse.in', 'middleman123'],
-  ['Officer', 'officer@farmpulse.in', 'officer123'],
-  ['Admin', 'admin@farmpulse.in', 'admin123']
-];
+const demoAccounts = ['farmer', 'buyer', 'middleman', 'officer', 'admin'];
 
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
@@ -362,8 +358,8 @@ function App() {
     nav('/');
   };
 
-  const login = async data => {
-    const x = await api('/auth/login', { method: 'POST', body: JSON.stringify(data) });
+  const login = async (data, demoLogin = false) => {
+    const x = await api(demoLogin ? '/demo/login' : '/auth/login', { method: 'POST', body: JSON.stringify(data) });
     localStorage.setItem('fp_token', x.token);
     localStorage.setItem('fp_user', JSON.stringify(x.user));
     setUser(x.user);
@@ -371,7 +367,7 @@ function App() {
     nav('/dashboard');
   };
 
-  if (!user) {
+  if (!user && !['/review', '/release-readiness'].includes(loc.pathname)) {
     return (
       <div className="app">
         <ToastContainer />
@@ -390,9 +386,9 @@ function App() {
           </div>
         </header>
         <main className="main">
-          <AuthPage mode={authMode} setMode={setAuthMode} login={login} />
+          <AuthPage mode={authMode} setMode={setAuthMode} login={login} demoMode={health?.demoMode === true} />
         </main>
-        <footer>© 2026 FarmPulse · Agriculture decisions should be verified with local experts.</footer>
+        <footer><a href="/privacy.html">Privacy</a> · <a href="/support.html">Support</a> · <a href="/delete-account.html">Delete account</a> · <Link to="/review">Company demo</Link></footer>
       </div>
     );
   }
@@ -400,6 +396,7 @@ function App() {
   return (
     <div className="app">
       <ToastContainer />
+      {health?.demoMode && <div className="demoBanner" role="status">DEMO INSTANCE · Sample accounts/data only · No real payments, SMS, or disease diagnosis</div>}
       <header className="top">
         <Link to="/" className="brand">
           <span className="brandmark"><Sprout /></span>
@@ -449,7 +446,7 @@ function App() {
           <div className="sidefoot">FarmPulse · WDMS / EWP<br />SDG 9 &amp; SDG 12</div>
         </aside>
         <main className="main">
-          <RoutesView user={user} login={login} setAuthMode={setAuthMode} lang={lang} t={t} />
+          <RoutesView user={user} login={login} logout={logout} setAuthMode={setAuthMode} lang={lang} t={t} demoMode={health?.demoMode === true} />
         </main>
       </div>
       <Assistant lang={lang} t={t} />
@@ -460,12 +457,52 @@ function App() {
         <Link to="/accounts"><Users size={20} /><span>Account</span></Link>
         <Link to="/cart"><Store size={20} /><span>Cart{cartCount > 0 ? ` (${cartCount})` : ''}</span></Link>
       </nav>
-      <footer>© 2026 FarmPulse · Agriculture decisions should be verified with local experts.</footer>
+      <footer><a href="/privacy.html">Privacy</a> · <a href="/support.html">Support</a> · <a href="/delete-account.html">Delete account</a> · <Link to="/review">Company demo</Link> · Agriculture advice is indicative; verify locally.</footer>
     </div>
   );
 }
 
-function RoutesView({ user, login, setAuthMode, lang, t }) {
+function CompanyReviewPage({ user, login, demoMode }) {
+  const [health, setHealth] = useState(null);
+  useEffect(() => { api('/health').then(setHealth).catch(() => setHealth({ status: 'offline', database: 'disconnected', mlApi: 'offline' })); }, []);
+  const steps = [
+    ['Start with honest status', '/release-readiness', 'Check integrations and release blockers before judging demo screens.'],
+    ['Compare stakeholder roles', '/login', 'Use isolated demo accounts only; create role-specific review accounts outside production.'],
+    ['Walk through farm workflows', '/dashboard', 'Review farm, crop, soil, finance and indicative suggestions.'],
+    ['Review marketplace and operations', '/marketplace', 'Inspect listings, orders, logistics, support and checkout disclosures.'],
+    ['Finish privacy and release review', '/release-readiness', 'Check privacy, deletion, support and Play Store readiness items.']
+  ];
+  const jump = path => { if (path === '/login' && !user) window.location.assign('/login'); else window.location.assign(path); };
+  return <>
+    <Header eyebrow="STAKEHOLDER WALKTHROUGH" title="Company review demo" sub="A guided walkthrough with seeded sample data, visible service status, and clear demo-only limitations." action={<Link className="btn outline" to="/release-readiness">Release readiness</Link>} />
+    <div className="notice demoNotice"><b>Evaluation environment only.</b> Demo role access is for isolated review. Never enter customer, payment, health or sensitive farm data here.</div>
+    <div className="stats">
+      <Stat label="Environment" value={health?.demoMode ? 'Demo' : 'Unknown'} sub="Seeded accounts must stay isolated" />
+      <Stat label="Database" value={health?.database || 'Checking'} sub={health?.dbMode || 'Connection mode'} />
+      <Stat label="Crop model API" value={health?.mlApi || 'Checking'} sub="Predictions are indicative sample output" />
+      <Stat label="Payment, SMS, diagnosis" value="Not live" sub="No payment captured, message sent or disease diagnosis" />
+    </div>
+    <div className="panel"><h2>Five-step review path</h2><ol className="reviewsteps">{steps.map(([title, path, detail], index) => <li key={path}><b>{index + 1}. {title}</b><p>{detail}</p><button className="btn outline" onClick={() => jump(path)}>Open {path === '/login' ? 'role selection' : title.toLowerCase()} →</button></li>)}</ol></div>
+    {demoMode && !user && <div className="panel"><h2>Role-based review access</h2><p>One-click role access is enabled only on the isolated local review instance. Never expose this demo instance to the public internet.</p><div className="demo-roles">{demoAccounts.map(role => <button className="demo-role-btn" key={role} onClick={() => login({ role }, true)}>Review as {role}</button>)}</div></div>}
+    <div className="panel"><h2>Integration boundaries</h2><ul><li>Checkout creates a local demo receipt; no payment provider charges a payment.</li><li>SMS is logged as a demo record; no message is transmitted.</li><li>Leaf uploads are stored; no disease diagnosis is generated.</li><li>Crop model predictions are trained on sample data and are not agronomic guarantees.</li></ul><p>Use the release-readiness page for unresolved company, privacy, provider, device and store checks.</p></div>
+  </>;
+}
+
+function ReleaseReadinessPage() {
+  const checks = [
+    ['Company identity and contact', 'Privacy, deletion and support templates still have organization and contact placeholders.'],
+    ['Production access', 'Remove shared demo login, disable seeded demo identities and set unique strong secrets.'],
+    ['API and transport security', 'Configure public HTTPS, secure deployment, data retention, backups and role-by-role authorization review.'],
+    ['Provider integrations', 'Payment, SMS and disease-analysis adapters are not implemented; demo placeholders are labeled.'],
+    ['Data safety and privacy', 'Verify actual analytics, storage, location, image, microphone and vendor data handling. Complete applicable store disclosures.'],
+    ['Android release', 'Build and sign the reviewed application bundle; test upgrades and accessibility on real Android devices.'],
+    ['Store listing', 'Company must verify audience, content rating, app details, assets, policy links and current Play Console requirements.'],
+    ['Agriculture and emergency claims', 'Validate advice, district information, phone numbers and local regulatory requirements with responsible experts.']
+  ];
+  return <><Header eyebrow="PRE-RELEASE REVIEW" title="Release readiness" sub="A practical review checklist. Checklist completion is not Play Store approval or a security certification." /><div className="notice"><b>Not production approved.</b> Public company contact, final privacy policy, deletion handling, deployed HTTPS backend, policy review, real-device tests and Play Console submission remain company responsibilities.</div><div className="panel"><h2>Release blockers and evidence</h2><div className="releaseChecks">{checks.map(([title, detail]) => <article key={title}><span className="releaseStatus">Company action</span><h3>{title}</h3><p>{detail}</p></article>)}</div><p><a href="/privacy.html">Privacy notice template</a> · <a href="/delete-account.html">Account deletion instructions template</a> · <a href="/support.html">Support template</a></p><p>Full review materials: <code>resources/company-review-flow.json</code> and <code>resources/play-release-checklist.csv</code>.</p></div></>;
+}
+
+function RoutesView({ user, login, logout, setAuthMode, lang, t, demoMode }) {
   const path = useLocation().pathname;
   if (path.startsWith('/lifecycle/')) {
     const match = lifecycleOrder.find(([, p]) => p === path);
@@ -476,8 +513,10 @@ function RoutesView({ user, login, setAuthMode, lang, t }) {
   }
   switch (path) {
     case '/': return <HomePage t={t} />;
-    case '/register': return <AuthPage mode="register" setMode={setAuthMode} login={login} />;
-    case '/login': return <AuthPage mode="login" setMode={setAuthMode} login={login} />;
+    case '/review': return <CompanyReviewPage user={user} login={login} demoMode={demoMode} />;
+    case '/release-readiness': return <ReleaseReadinessPage />;
+    case '/register': return <AuthPage mode="register" setMode={setAuthMode} login={login} demoMode={demoMode} />;
+    case '/login': return <AuthPage mode="login" setMode={setAuthMode} login={login} demoMode={demoMode} />;
     case '/dashboard': return <Dashboard user={user} t={t} />;
     case '/farms': return <FarmPage user={user} />;
     case '/crops': return <CropPage />;
@@ -491,7 +530,7 @@ function RoutesView({ user, login, setAuthMode, lang, t }) {
     case '/tracking': return <TrackingPage />;
     case '/cold-storage': return <ColdStoragePage />;
     case '/transportation': return <TransportationPage />;
-    case '/accounts': return <AccountsPage />;
+    case '/accounts': return <AccountsPage user={user} logout={logout} />;
     case '/emergency': return <EmergencyPage />;
     case '/advanced': return <AdvancedPhasePage />;
     case '/advisories': return <AdvisoriesPage user={user} />;
@@ -574,15 +613,15 @@ function HomePage({ t }) {
         ))}
       </div>
       <div className="notice">
-        <b>Important:</b> Sample dashboard values include seeded demonstration records. Crop suggestions are indicative. Real plant-disease diagnosis requires a validated model or specialist service.
+        <b>Demo notice:</b> Some dashboard values include seeded sample records. Crop suggestions are indicative; the leaf-image workflow stores photos but does not diagnose disease.
       </div>
     </>
   );
 }
 
-function AuthPage({ mode, setMode, login }) {
+function AuthPage({ mode, setMode, login, demoMode }) {
   const nav = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'farmer', district: 'Hyderabad' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'farmer', district: 'Hyderabad', privacyConsent: false });
   const [msg, setMsg] = useState('');
   const [isErr, setIsErr] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -610,12 +649,12 @@ function AuthPage({ mode, setMode, login }) {
     }
   };
 
-  const quickLogin = async (email, password) => {
+  const quickLogin = async role => {
     setBusy(true);
     setMsg('');
     setIsErr(false);
     try {
-      await login({ email, password });
+      await login({ role }, true);
     } catch (err) {
       setIsErr(true);
       setMsg(err.message);
@@ -643,7 +682,6 @@ function AuthPage({ mode, setMode, login }) {
                 <option value="farmer">Farmer</option>
                 <option value="buyer">Buyer</option>
                 <option value="middleman">Middleman</option>
-                <option value="officer">Agriculture Officer</option>
                 <option value="cold_storage">Cold Storage Operator</option>
               </select>
             </label>
@@ -655,22 +693,25 @@ function AuthPage({ mode, setMode, login }) {
           </>
         )}
         <label>Email address<input name="email" type="email" required value={form.email} onChange={change} /></label>
-        <label>Password<input name="password" type="password" minLength={8} required value={form.password} onChange={change} /></label>
+        <label>Password<input name="password" type="password" minLength={10} required value={form.password} onChange={change} /></label>
+        {mode === 'register' && <label className="privacyConsent"><input name="privacyConsent" type="checkbox" required checked={form.privacyConsent} onChange={e => setForm({ ...form, privacyConsent: e.target.checked })} /> I have reviewed the <a href="/privacy.html" target="_blank" rel="noreferrer">privacy notice draft</a>. This acknowledgement is for local review only; obtain and publish the approved policy before production.</label>}
         <button className="btn full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Login' : 'Register'}</button>
         {msg && <p className="feedback" style={{ color: isErr ? '#dc2626' : '#16834d' }}>{msg}</p>}
-        {mode === 'login' && (
-          <div className="demo">
-            <b>One-click demo login:</b>
+        {mode === 'login' && demoMode && (
+          <div className="demo" role="note">
+            <b>Company-review demo accounts only. Do not use for private or production data.</b>
+            <br /><span>One-click demo login:</span>
             <div className="demo-roles">
-              {demoAccounts.map(([role, email, pwd]) => (
-                <button key={role} type="button" className="demo-role-btn" disabled={busy} onClick={() => quickLogin(email, pwd)}>
-                  {role}
+              {demoAccounts.map(role => (
+                <button key={role} type="button" className="demo-role-btn" disabled={busy} onClick={() => quickLogin(role)}>
+                  Review as {role}
                 </button>
               ))}
             </div>
-            <div style={{ marginTop: '8px' }}>Demo Farmer: <code>farmer@farmpulse.in</code> / <code>farmer123</code></div>
+            <div style={{ marginTop: '8px' }}>Local company-review access only. Never expose this demo instance to the public internet or store real data here.</div>
           </div>
         )}
+        <p className="authLegal">By using FarmPulse, review the <a href="/privacy.html">Privacy Notice</a> and <a href="/support.html">Support information</a>. Do not enter sensitive information in demo mode.</p>
         <div className="auth-switch">
           {mode === 'login' ? (
             <>New here? <button type="button" onClick={() => { setMode && setMode('register'); nav('/register'); }}>Create an account</button></>
@@ -1494,7 +1535,7 @@ function InteractionPage({ user }) {
 
   return (
     <>
-      <Header title="Farmer–buyer interaction & live chat" sub="Upload crop images for disease analysis and chat live with Farmers, Buyers & Middlemen." />
+      <Header title="Farmer–buyer interaction & live chat" sub="Private authenticated chat and image storage. Uploaded photos are not diagnosed; no disease result is produced." />
       <div className="twocol">
         <form className="panel" onSubmit={submit}>
           <Camera />
@@ -2410,9 +2451,9 @@ function TrackingPage() {
   return (
     <>
       <Header
-        eyebrow="LIVE FULFILMENT"
-        title="Order Tracking & Alerts"
-        sub="Real-time milestone timeline, GPS route preview, QR traceability, and MongoDB SMS alert log."
+        eyebrow="DEMO ORDER TRACKING"
+        title="Order Tracking & Demo Alerts"
+        sub="Review the milestone timeline. Alert actions only write a local demo log; no SMS or push notification is sent."
         action={<Link className="btn outline" to="/orders">Manage Orders</Link>}
       />
       <div className="panel">
@@ -2432,7 +2473,7 @@ function TrackingPage() {
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                   <span className="tag">{x.status === 'Completed' ? 'Delivered' : 'ETA: Tomorrow, 10:00 AM'}</span>
-                  <button className="smallbtn" onClick={() => sendAlert(tid, trackSteps[step])}>Send SMS Alert</button>
+                  <button className="smallbtn" onClick={() => sendAlert(tid, trackSteps[step])}>Log demo alert · not sent</button>
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: '0.5rem', marginTop: '1rem' }}>
@@ -2449,7 +2490,7 @@ function TrackingPage() {
       </div>
       <div className="twocol">
         <div className="panel">
-          <h3><Bell size={18} style={{ verticalAlign: 'middle' }} /> SMS Alerts &amp; Notification Preferences</h3>
+          <h3><Bell size={18} style={{ verticalAlign: 'middle' }} /> Demo alert log · no SMS is sent</h3>
           <div className="formgrid">
             <label>Mobile Number<input placeholder="+91 98765 43210" value={smsPhone} onChange={e => setSmsPhone(e.target.value)} /></label>
           </div>
@@ -2458,7 +2499,7 @@ function TrackingPage() {
             <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><input type="checkbox" checked={channels.push} onChange={e => setChannels({ ...channels, push: e.target.checked })} /> Push</label>
             <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><input type="checkbox" checked={channels.whatsapp} onChange={e => setChannels({ ...channels, whatsapp: e.target.checked })} /> WhatsApp</label>
           </div>
-          <button className="btn" onClick={() => sendAlert(orders[0] ? String(orders[0]._id).slice(-8).toUpperCase() : 'DEMO-101', 'Out for Delivery')}>Send Test Alert</button>
+          <button className="btn" onClick={() => sendAlert(orders[0] ? String(orders[0]._id).slice(-8).toUpperCase() : 'DEMO-101', 'Out for Delivery')}>Log demo alert · not sent</button>
         </div>
         <div className="panel">
           <h3>Recent Alert Log (MongoDB)</h3>
@@ -2480,7 +2521,7 @@ function TrackingPage() {
   );
 }
 
-function AccountsPage() {
+function AccountsPage({ logout }) {
   const roles = [
     ['Farmer', 'Creates farms/crops, manages production and fulfils orders'],
     ['Buyer', 'Browses marketplace, places orders and tracks delivery'],
@@ -2501,6 +2542,15 @@ function AccountsPage() {
         <h3>Account access</h3>
         <p>Demo accounts are seeded for all 6 stakeholder roles. Admins can enable or disable user accounts in Admin Dashboard.</p>
         <Link className="btn" to="/admin">Open account management</Link>
+      </div>
+      <div className="panel deletionPanel">
+        <h3>Delete your account and app data</h3>
+        <p>This permanently removes your account and linked FarmPulse records. Backup retention is controlled separately by the service owner.</p>
+        <button className="btn dangerAction" onClick={async () => {
+          if (!window.confirm('Permanently delete your FarmPulse account and linked records? This cannot be undone.')) return;
+          try { await api('/auth/delete-account', { method: 'DELETE' }); notifyToast('Account and linked app records deleted.', 'info'); logout(); }
+          catch (e) { notifyToast(e.message, 'error'); }
+        }}>Permanently delete my account</button>
       </div>
     </>
   );
@@ -2553,17 +2603,12 @@ function EmergencyPage() {
     ['Miryalaguda Area Hospital', 'Miryalaguda', '44 km', '08689-244108', 'https://www.google.com/maps/search/Area+Hospital+Miryalaguda'],
     ['Osmania General Hospital', 'Hyderabad', '175 km', '040-24600146', 'https://www.google.com/maps/search/Osmania+General+Hospital+Hyderabad']
   ];
-  const trigger = async mode => {
-    try {
-      await api('/alerts/sms', { method: 'POST', body: JSON.stringify({ order: 'EMERGENCY-108', phone: phone || 'Emergency Contact', channels: mode, message: `Emergency ${mode} triggered from FarmPulse.` }) });
-      notifyToast(`${mode} logged! Call 108 directly for immediate dispatch.`);
-    } catch {
-      notifyToast(`${mode} alert queued to ${phone || 'Emergency Contact & 108'}.`, 'info');
-    }
+  const trigger = () => {
+    notifyToast('FarmPulse does not send emergency alerts. Call the verified local emergency service directly.', 'error');
   };
   return (
     <>
-      <Header eyebrow="FARMER SAFETY & EMERGENCY" title="Emergency Alerts & Nearby Hospitals" sub="One-tap 108 ambulance calling, Kisan Call Centre helpline, and nearby hospital locations." />
+      <Header eyebrow="FARMER SAFETY & EMERGENCY" title="Emergency information & nearby hospitals" sub="Reference information only. FarmPulse does not verify dispatch or send emergency calls or SMS alerts." />
       <div className="stats">
         <div className="stat"><span>Ambulance Emergency</span><strong style={{ color: '#dc2626' }}>108</strong><a className="smallbtn" href="tel:108">📞 Call 108 Now</a></div>
         <div className="stat"><span>Kisan Call Centre</span><strong>1800-180-1551</strong><a className="smallbtn" href="tel:18001801551">📞 Call Helpline</a></div>
@@ -2575,11 +2620,10 @@ function EmergencyPage() {
         <DataTable heads={['Hospital', 'Location', 'Distance', 'Phone', 'Call', 'Directions']} rows={hospitals.map(([n, l, d, p, u]) => [n, l, d, p, <a key={'c-' + n} className="smallbtn" href={`tel:${p.replace(/[^0-9]/g, '')}`}>Call</a>, <a key={'m-' + n} className="smallbtn" href={u} target="_blank" rel="noreferrer">Google Maps ↗</a>])} />
       </div>
       <div className="panel">
-        <h3>Send Emergency SMS / Voice Call Alert</h3>
+        <h3>Emergency information. FarmPulse does not dispatch alerts.</h3>
         <div className="formgrid"><label>Family / Contact Mobile Number<input placeholder="+91 98765 43210" value={phone} onChange={e => setPhone(e.target.value)} /></label></div>
         <div className="actions">
-          <button className="btn" onClick={() => trigger('SMS Alert')}>Send Emergency SMS</button>
-          <button className="btn outline" onClick={() => trigger('Voice Call')}>Log Voice Call Alert</button>
+          <button className="btn" onClick={trigger}>Show emergency notice</button>
           <a className="btn outline" href="https://www.google.com/maps/search/hospitals+near+me" target="_blank" rel="noreferrer">Find Hospitals Near Me ↗</a>
         </div>
       </div>
@@ -2643,7 +2687,7 @@ function ReportsPage() {
 function CartPage() {
   const [cart, setCart] = useState(getCartItems);
   const [payMethod, setPayMethod] = useState('UPI');
-  const [upiId, setUpiId] = useState('farmer@upi');
+  const [upiId, setUpiId] = useState('');
   const [msg, setMsg] = useState('');
 
   const persist = next => {
@@ -2658,20 +2702,19 @@ function CartPage() {
 
   const checkout = () => {
     if (!cart.length) return;
-    const payId = 'PAY-' + Date.now().toString().slice(-6);
+    const orderId = 'DEMO-' + Date.now().toString().slice(-6);
     const text = cart.map(x => `${x.name} x${x.qty} = Rs.${x.price * x.qty}`).join('\n');
-    downloadText(`receipt-${payId}.txt`, `FarmPulse Payment & Order Receipt\nPayment ID: ${payId}\nMethod: ${payMethod}${payMethod === 'UPI' ? ` (${upiId})` : ''}\n\n${text}\n\nTotal Paid: Rs.${total}\nStatus: Confirmed`);
-    persist([]);
-    setMsg(`Payment confirmed (${payId} via ${payMethod}) for ${money(total)}! Receipt downloaded.`);
-    notifyToast(`Order ${payId} confirmed!`);
+    downloadText(`demo-order-${orderId}.txt`, `FarmPulse Demo Order\nOrder ID: ${orderId}\nSelected option: ${payMethod}${payMethod === 'UPI' ? ` (${upiId})` : ''}\n\n${text}\n\nDisplayed total: Rs.${total}\nDEMO ONLY — no payment was processed and no order was placed.`);
+    setMsg(`Demo receipt ${orderId} downloaded. No payment was processed and no order was placed.`);
+    notifyToast('Demo receipt downloaded; no payment was processed.', 'info');
   };
 
   return (
     <>
       <Header
         eyebrow="SHOPPING CART & PAYMENTS"
-        title="My Cart & UPI / Razorpay Checkout"
-        sub="Review your items, choose UPI / Razorpay / COD, and download your payment receipt."
+        title="Cart · Demo receipt only"
+        sub="Review your cart. Checkout downloads a demo receipt only; no payment is processed and no order is placed."
         action={<Link className="btn outline" to="/catalog">Continue Shopping</Link>}
       />
       {msg && <p className="feedback">{msg}</p>}
@@ -2692,14 +2735,14 @@ function CartPage() {
         <div className="formgrid" style={{ marginTop: '16px' }}>
           <label>Payment Method
             <select value={payMethod} onChange={e => setPayMethod(e.target.value)}>
-              <option>UPI</option><option>Razorpay (Test Mode)</option><option>Cash on Delivery</option>
+              <option>UPI (display only)</option><option>Razorpay (not connected)</option><option>Cash on delivery (display only)</option>
             </select>
           </label>
-          {payMethod === 'UPI' && <label>UPI ID<input placeholder="name@upi" value={upiId} onChange={e => setUpiId(e.target.value)} /></label>}
+          {payMethod === 'UPI (display only)' && <p className="notice">UPI checkout is not connected. Do not enter a real payment address; the demo receipt does not collect or process money.</p>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <h3 style={{ margin: 0 }}>Total: {money(total)}</h3>
-          <button className="btn" disabled={!cart.length} onClick={checkout}>Pay &amp; Place Order</button>
+          <button className="btn" disabled={!cart.length} onClick={checkout}>Download demo receipt · no charge</button>
         </div>
       </div>
     </>

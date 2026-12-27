@@ -2,34 +2,28 @@
 
 Full-stack MERN + FastAPI ML platform located inside `C:\WDMS\farmpulse`.
 
-## Quick Start (Windows PowerShell)
-Run from `C:\WDMS\farmpulse`:
+## Isolated Docker review (Windows PowerShell)
+Run from `C:\WDMS\farmpulse`. The stack creates an ignored local JWT secret, MongoDB volume, seeded demo users, web, API, and sample crop-model service. Web and API bind only to loopback; demo credentials are evaluation-only. Never expose this demo stack or add real users, private farm records, or real data to it.
 
 ```powershell
-# Seed database (uses Atlas if reachable, else local MongoDB automatically)
-npm run seed
-
-# Start Backend (5001) + Frontend (5173)
-npm run dev
-
-# OR start Backend (5001) + Frontend (5173) + FastAPI ML API (8000) together
-npm run dev:all
+Set-Location C:\WDMS\farmpulse
+if (-not (Test-Path .env)) {
+  $bytes = New-Object byte[] 48
+  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng.GetBytes($bytes)
+  $secret = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+  [IO.File]::WriteAllText((Join-Path (Get-Location) '.env'), "JWT_SECRET=$secret`r`n")
+  [Array]::Clear($bytes, 0, $bytes.Length)
+  $rng.Dispose()
+}
+docker compose up --pull always -d
+Invoke-WebRequest http://localhost:3002/api/health
 ```
 
-Open:
-- Frontend: **http://localhost:5173**
-- Backend Health: **http://localhost:5001/api/health**
-- ML API Health: **http://127.0.0.1:8000/health**
+Open **http://localhost:3002** or **http://localhost:3002/review**. Privacy draft: **http://localhost:3002/privacy.html**. Delete-account page: **http://localhost:3002/delete-account.html**. API health: **http://localhost:3002/api/health**. Stop this project only with `docker compose down` from this folder; keep its MongoDB data volume by not adding `-v`.
 
-## Demo Accounts
-| Role | Email | Password |
-|---|---|---|
-| Farmer | farmer@farmpulse.in | farmer123 |
-| Buyer | buyer@farmpulse.in | buyer123 |
-| Middleman | middleman@farmpulse.in | middleman123 |
-| Cold Storage | cold@farmpulse.in | cold1234 |
-| Officer | officer@farmpulse.in | officer123 |
-| Admin | admin@farmpulse.in | admin123 |
+## Company review demo accounts
+The local, loopback-only Docker review stack creates seeded role accounts in its isolated MongoDB volume. Select **Review as** a role on the company review screen; do not share demo passwords or enter real farm, customer, or payment information. Never expose the demo-mode stack to the public internet; create private reviewer access for company evaluation.
 
 ## Key Fixes & New Features
 - Unified ports: Backend `5001`, Frontend `5173`, ML API `8000`.

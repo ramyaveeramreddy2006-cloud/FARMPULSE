@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" width="1400" height="860" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1400" height="860" rx="20" fill="#f8faf8"/>
+  <!-- Top Header -->
+  <rect x="280" y="24" width="840" height="82" rx="18" fill="#e6f5ed" stroke="#15803d" stroke-width="3"/>
+  <text x="700" y="64" text-anchor="middle" font-size="36" font-weight="800" fill="#0f3822">FarmPulse</text>
+  <text x="700" y="92" text-anchor="middle" font-size="16" font-weight="600" fill="#166534">AI-Based Smart Agriculture Management System (MERN + ML)</text>
+
+  <!-- Row 1 Cards -->
+  <!-- Users -->
+  <rect x="40" y="140" width="290" height="210" rx="18" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="185" y="175" text-anchor="middle" font-size="20" font-weight="700" fill="#14532d">Users (5 Stakeholders)</text>
+  <text x="70" y="212" font-size="15" fill="#1f2937">• Farmer</text>
+  <text x="70" y="240" font-size="15" fill="#1f2937">• Buyer</text>
+  <text x="70" y="268" font-size="15" fill="#1f2937">• Middleman</text>
+  <text x="70" y="296" font-size="15" fill="#1f2937">• Agriculture Officer</text>
+  <text x="70" y="324" font-size="15" fill="#1f2937">• Cold Storage Operator</text>
+
+  <!-- Frontend -->
+  <rect x="380" y="140" width="300" height="210" rx="18" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="530" y="175" text-anchor="middle" font-size="20" font-weight="700" fill="#1e3a8a">Frontend (React + Vite)</text>
+  <text x="410" y="212" font-size="15" fill="#1f2937">• Unified Dashboard &amp; Charts</text>
+  <text x="410" y="240" font-size="15" fill="#1f2937">• 22 Crop Lifecycle Pages</text>
+  <text x="410" y="268" font-size="15" fill="#1f2937">• Orders &amp; 6-Stage Tracking</text>
+  <text x="410" y="296" font-size="15" fill="#1f2937">• Google Maps &amp; 108 Alerts</text>
+  <text x="410" y="324" font-size="15" fill="#1f2937">• Multi-Language (EN/TE/HI/KN/TA)</text>
+
+  <!-- Backend -->
+  <rect x="730" y="140" width="300" height="210" rx="18" fill="#f3e8ff" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="880" y="175" text-anchor="middle" font-size="20" font-weight="700" fill="#4c1d95">Backend (Node + Express)</text>
+  <text x="760" y="212" font-size="15" fill="#1f2937">• JWT Auth &amp; 5-Role RBAC</text>
+  <text x="760" y="240" font-size="15" fill="#1f2937">• REST APIs (Farms, Crops, Orders)</text>
+  <text x="760" y="268" font-size="15" fill="#1f2937">• Cold Storage &amp; Transport APIs</text>
+  <text x="760" y="296" font-size="15" fill="#1f2937">• Live Chat &amp; SMS Alert API</text>
+  <text x="760" y="324" font-size="15" fill="#1f2937">• Real Images &amp; Catalog Server</text>
+
+  <!-- Database -->
+  <rect x="1080" y="140" width="280" height="210" rx="18" fill="#dcfce7" stroke="#15803d" stroke-width="2.5"/>
+  <text x="1220" y="175" text-anchor="middle" font-size="20" font-weight="700" fill="#14532d">Database (MongoDB Atlas)</text>
+  <text x="1110" y="212" font-size="15" fill="#1f2937">• Users &amp; Roles</text>
+  <text x="1110" y="240" font-size="15" fill="#1f2937">• Farms, Soil &amp; Crops</text>
+  <text x="1110" y="268" font-size="15" fill="#1f2937">• 22-Stage Lifecycle Records</text>
+  <text x="1110" y="296" font-size="15" fill="#1f2937">• Cold Storage &amp; Shipments</text>
+  <text x="1110" y="324" font-size="15" fill="#1f2937">• Orders, Chat &amp; SMS Alerts</text>
+
+  <!-- Row 1 Arrows -->
+  <line x1="330" y1="245" x2="376" y2="245" stroke="#15803d" stroke-width="4" marker-end="url(#arrow)"/>
+  <line x1="680" y1="245" x2="726" y2="245" stroke="#15803d" stroke-width="4" marker-end="url(#arrow)"/>
+  <line x1="1030" y1="245" x2="1076" y2="245" stroke="#15803d" stroke-width="4" marker-end="url(#arrow)"/>
+
+  <!-- Row 2 Cards -->
+  <!-- AI/ML Engine -->
+  <rect x="40" y="395" width="330" height="210" rx="18" fill="#cffafe" stroke="#0891b2" stroke-width="2.5"/>
+  <text x="205" y="430" text-anchor="middle" font-size="20" font-weight="700" fill="#164e63">AI / ML Engine (Python FastAPI)</text>
+  <text x="70" y="468" font-size="15" fill="#1f2937">• RandomForest Crop Recommendation</text>
+  <text x="70" y="496" font-size="15" fill="#1f2937">• Soil-to-Profit Advisor</text>
+  <text x="70" y="524" font-size="15" fill="#1f2937">• Plant Disease Image Workflow</text>
+  <text x="70" y="552" font-size="15" fill="#1f2937">• Yield &amp; Profit Forecasting</text>
+  <text x="70" y="580" font-size="15" fill="#1f2937">• Fertilizer &amp; Irrigation Advice</text>
+
+  <!-- Datasets -->
+  <rect x="410" y="395" width="430" height="210" rx="18" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2.5"/>
+  <text x="625" y="430" text-anchor="middle" font-size="20" font-weight="700" fill="#312e81">Datasets (Core 6 + 14 Additional)</text>
+  <text x="440" y="468" font-size="15" fill="#1f2937">• Real Vegetables (17) &amp; Fruits (27) JPGs</text>
+  <text x="440" y="496" font-size="15" fill="#1f2937">• Real Soil Types (6 Classes)</text>
+  <text x="440" y="524" font-size="15" fill="#1f2937">• FertilizersProduct.csv (19.7 MB)</text>
+  <text x="440" y="552" font-size="15" fill="#1f2937">• Crop Recommendation &amp; Production</text>
+  <text x="440" y="580" font-size="15" fill="#1f2937">• NASA Weather, Mandi Prices &amp; FAO</text>
+
+  <!-- 22-Stage Crop Lifecycle -->
+  <rect x="880" y="395" width="480" height="210" rx="18" fill="#fce7f3" stroke="#db2777" stroke-width="2.5"/>
+  <text x="1120" y="430" text-anchor="middle" font-size="20" font-weight="700" fill="#831843">22-Stage Crop Lifecycle (Repeat Cycle)</text>
+  <text x="910" y="468" font-size="14" fill="#1f2937">1–5: Land Selection → Soil Test → Prep → Seed → Treat</text>
+  <text x="910" y="496" font-size="14" fill="#1f2937">6–10: Sowing → Germination → Seedling → Veg → Water</text>
+  <text x="910" y="524" font-size="14" fill="#1f2937">11–15: Pest Control → Flower → Fruit → Maturity → Harvest</text>
+  <text x="910" y="552" font-size="14" fill="#1f2937">16–19: Post-Harvest → Grading → Cold Storage → Transport</text>
+  <text x="910" y="580" font-size="14" fill="#1f2937">20–22: Market / Sell → Profit Calc → Next Crop Plan</text>
+
+  <!-- Bottom Row: Key Features & Outputs -->
+  <rect x="40" y="645" width="1320" height="180" rx="18" fill="#ffffff" stroke="#15803d" stroke-width="2.5"/>
+  <rect x="520" y="627" width="360" height="36" rx="18" fill="#0f3822"/>
+  <text x="700" y="651" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">Key Features &amp; Outputs</text>
+
+  <g font-size="14" font-weight="700" fill="#0f3822" text-anchor="middle">
+    <rect x="65" y="680" width="150" height="120" rx="12" fill="#f0fdf4" stroke="#86efac"/><text x="140" y="730">Soil-to-Profit</text><text x="140" y="752">Advisor</text>
+    <rect x="228" y="680" width="150" height="120" rx="12" fill="#f0fdf4" stroke="#86efac"/><text x="303" y="730">Cold Storage</text><text x="303" y="752">&amp; Pricing</text>
+    <rect x="391" y="680" width="150" height="120" rx="12" fill="#f0fdf4" stroke="#86efac"/><text x="466" y="730">Transportation</text><text x="466" y="752">&amp; Rates</text>
+    <rect x="554" y="680" width="150" height="120" rx="12" fill="#f0fdf4" stroke="#86efac"/><text x="629" y="730">6-Stage Live</text><text x="629" y="752">Order Tracking</text>
+    <rect x="717" y="680" width="150" height="120" rx="12" fill="#f0fdf4" stroke="#86efac"/><text x="792" y="730">Google Maps</text><text x="792" y="752">&amp; 108 Emergency</text>
+    <rect x="880" y="680" width="150" height="120" rx="12" fill="#f0fdf4" stroke="#86efac"/><text x="955" y="730">Live Multi-Role</text><text x="955" y="752">Chat</text>
+    <rect x="1043" y="680" width="150" height="120" rx="12" fill="#f0fdf4" stroke="#86efac"/><text x="1118" y="730">SMS &amp; Push</text><text x="1118" y="752">Notifications</text>
+    <rect x="1206" y="680" width="135" height="120" rx="12" fill="#f0fdf4" stroke="#86efac"/><text x="1273" y="730">Profit / Loss</text><text x="1273" y="752">Reports</text>
+  </g>
+
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#15803d"/>
+    </marker>
+  </defs>
+</svg>

@@ -1,0 +1,492 @@
+[
+  {
+    "id": "fer-001",
+    "name": "Urea",
+    "category": "fertilizers",
+    "image": "images/fertilizers/urea.svg",
+    "description": "Urea agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-002",
+    "name": "DAP",
+    "category": "fertilizers",
+    "image": "images/fertilizers/dap.svg",
+    "description": "DAP agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-003",
+    "name": "MOP",
+    "category": "fertilizers",
+    "image": "images/fertilizers/mop.svg",
+    "description": "MOP agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-004",
+    "name": "NPK 10-26-26",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-10-26-26.svg",
+    "description": "NPK 10-26-26 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-005",
+    "name": "NPK 20-20-0-13",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-20-20-0-13.svg",
+    "description": "NPK 20-20-0-13 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-006",
+    "name": "NPK 19-19-19",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-19-19-19.svg",
+    "description": "NPK 19-19-19 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-007",
+    "name": "NPK 12-32-16",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-12-32-16.svg",
+    "description": "NPK 12-32-16 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-008",
+    "name": "SSP",
+    "category": "fertilizers",
+    "image": "images/fertilizers/ssp.svg",
+    "description": "SSP agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-009",
+    "name": "Ammonium sulphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/ammonium-sulphate.svg",
+    "description": "Ammonium sulphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-010",
+    "name": "Calcium ammonium nitrate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/calcium-ammonium-nitrate.svg",
+    "description": "Calcium ammonium nitrate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-011",
+    "name": "Zinc sulphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/zinc-sulphate.svg",
+    "description": "Zinc sulphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-012",
+    "name": "Boron",
+    "category": "fertilizers",
+    "image": "images/fertilizers/boron.svg",
+    "description": "Boron agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-013",
+    "name": "Ferrous sulphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/ferrous-sulphate.svg",
+    "description": "Ferrous sulphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-014",
+    "name": "Magnesium sulphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/magnesium-sulphate.svg",
+    "description": "Magnesium sulphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-015",
+    "name": "Gypsum",
+    "category": "fertilizers",
+    "image": "images/fertilizers/gypsum.svg",
+    "description": "Gypsum agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-016",
+    "name": "Neem cake",
+    "category": "fertilizers",
+    "image": "images/fertilizers/neem-cake.svg",
+    "description": "Neem cake agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-017",
+    "name": "Vermicompost",
+    "category": "fertilizers",
+    "image": "images/fertilizers/vermicompost.svg",
+    "description": "Vermicompost agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-018",
+    "name": "Farmyard manure",
+    "category": "fertilizers",
+    "image": "images/fertilizers/farmyard-manure.svg",
+    "description": "Farmyard manure agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-019",
+    "name": "Compost",
+    "category": "fertilizers",
+    "image": "images/fertilizers/compost.svg",
+    "description": "Compost agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-020",
+    "name": "Green manure",
+    "category": "fertilizers",
+    "image": "images/fertilizers/green-manure.svg",
+    "description": "Green manure agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-021",
+    "name": "Poultry manure",
+    "category": "fertilizers",
+    "image": "images/fertilizers/poultry-manure.svg",
+    "description": "Poultry manure agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-022",
+    "name": "Bio-compost",
+    "category": "fertilizers",
+    "image": "images/fertilizers/bio-compost.svg",
+    "description": "Bio-compost agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-023",
+    "name": "Azotobacter",
+    "category": "fertilizers",
+    "image": "images/fertilizers/azotobacter.svg",
+    "description": "Azotobacter agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-024",
+    "name": "Azospirillum",
+    "category": "fertilizers",
+    "image": "images/fertilizers/azospirillum.svg",
+    "description": "Azospirillum agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-025",
+    "name": "Rhizobium",
+    "category": "fertilizers",
+    "image": "images/fertilizers/rhizobium.svg",
+    "description": "Rhizobium agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-026",
+    "name": "Phosphate solubilizing bacteria",
+    "category": "fertilizers",
+    "image": "images/fertilizers/phosphate-solubilizing-bacteria.svg",
+    "description": "Phosphate solubilizing bacteria agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-027",
+    "name": "Potash mobilizing bacteria",
+    "category": "fertilizers",
+    "image": "images/fertilizers/potash-mobilizing-bacteria.svg",
+    "description": "Potash mobilizing bacteria agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-028",
+    "name": "Pseudomonas fluorescens",
+    "category": "fertilizers",
+    "image": "images/fertilizers/pseudomonas-fluorescens.svg",
+    "description": "Pseudomonas fluorescens agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-029",
+    "name": "Trichoderma viride",
+    "category": "fertilizers",
+    "image": "images/fertilizers/trichoderma-viride.svg",
+    "description": "Trichoderma viride agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-030",
+    "name": "Mycorrhiza",
+    "category": "fertilizers",
+    "image": "images/fertilizers/mycorrhiza.svg",
+    "description": "Mycorrhiza agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-031",
+    "name": "Seaweed extract",
+    "category": "fertilizers",
+    "image": "images/fertilizers/seaweed-extract.svg",
+    "description": "Seaweed extract agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-032",
+    "name": "Humic acid",
+    "category": "fertilizers",
+    "image": "images/fertilizers/humic-acid.svg",
+    "description": "Humic acid agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-033",
+    "name": "Fulvic acid",
+    "category": "fertilizers",
+    "image": "images/fertilizers/fulvic-acid.svg",
+    "description": "Fulvic acid agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-034",
+    "name": "Fish amino acid",
+    "category": "fertilizers",
+    "image": "images/fertilizers/fish-amino-acid.svg",
+    "description": "Fish amino acid agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-035",
+    "name": "Bone meal",
+    "category": "fertilizers",
+    "image": "images/fertilizers/bone-meal.svg",
+    "description": "Bone meal agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-036",
+    "name": "Rock phosphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/rock-phosphate.svg",
+    "description": "Rock phosphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-037",
+    "name": "Single super phosphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/single-super-phosphate.svg",
+    "description": "Single super phosphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-038",
+    "name": "Potassium nitrate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/potassium-nitrate.svg",
+    "description": "Potassium nitrate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-039",
+    "name": "Calcium nitrate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/calcium-nitrate.svg",
+    "description": "Calcium nitrate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-040",
+    "name": "Magnesium nitrate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/magnesium-nitrate.svg",
+    "description": "Magnesium nitrate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-041",
+    "name": "Ammonium chloride",
+    "category": "fertilizers",
+    "image": "images/fertilizers/ammonium-chloride.svg",
+    "description": "Ammonium chloride agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-042",
+    "name": "Ammonium phosphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/ammonium-phosphate.svg",
+    "description": "Ammonium phosphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-043",
+    "name": "Water soluble NPK 13-0-45",
+    "category": "fertilizers",
+    "image": "images/fertilizers/water-soluble-npk-13-0-45.svg",
+    "description": "Water soluble NPK 13-0-45 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-044",
+    "name": "NPK 0-0-50",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-0-0-50.svg",
+    "description": "NPK 0-0-50 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-045",
+    "name": "NPK 0-52-34",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-0-52-34.svg",
+    "description": "NPK 0-52-34 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-046",
+    "name": "NPK 17-17-17",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-17-17-17.svg",
+    "description": "NPK 17-17-17 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-047",
+    "name": "NPK 14-35-14",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-14-35-14.svg",
+    "description": "NPK 14-35-14 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-048",
+    "name": "NPK 15-15-15",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-15-15-15.svg",
+    "description": "NPK 15-15-15 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-049",
+    "name": "NPK 28-28-0",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-28-28-0.svg",
+    "description": "NPK 28-28-0 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-050",
+    "name": "NPK 16-16-16",
+    "category": "fertilizers",
+    "image": "images/fertilizers/npk-16-16-16.svg",
+    "description": "NPK 16-16-16 agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-051",
+    "name": "Sulphur bentonite",
+    "category": "fertilizers",
+    "image": "images/fertilizers/sulphur-bentonite.svg",
+    "description": "Sulphur bentonite agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-052",
+    "name": "Elemental sulphur",
+    "category": "fertilizers",
+    "image": "images/fertilizers/elemental-sulphur.svg",
+    "description": "Elemental sulphur agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-053",
+    "name": "Copper sulphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/copper-sulphate.svg",
+    "description": "Copper sulphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-054",
+    "name": "Manganese sulphate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/manganese-sulphate.svg",
+    "description": "Manganese sulphate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-055",
+    "name": "Molybdenum",
+    "category": "fertilizers",
+    "image": "images/fertilizers/molybdenum.svg",
+    "description": "Molybdenum agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-056",
+    "name": "Silicon fertilizer",
+    "category": "fertilizers",
+    "image": "images/fertilizers/silicon-fertilizer.svg",
+    "description": "Silicon fertilizer agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-057",
+    "name": "Biochar",
+    "category": "fertilizers",
+    "image": "images/fertilizers/biochar.svg",
+    "description": "Biochar agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-058",
+    "name": "Oil cake mix",
+    "category": "fertilizers",
+    "image": "images/fertilizers/oil-cake-mix.svg",
+    "description": "Oil cake mix agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-059",
+    "name": "Jeevamrutham",
+    "category": "fertilizers",
+    "image": "images/fertilizers/jeevamrutham.svg",
+    "description": "Jeevamrutham agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-060",
+    "name": "Panchagavya",
+    "category": "fertilizers",
+    "image": "images/fertilizers/panchagavya.svg",
+    "description": "Panchagavya agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-061",
+    "name": "Liquid biofertilizer",
+    "category": "fertilizers",
+    "image": "images/fertilizers/liquid-biofertilizer.svg",
+    "description": "Liquid biofertilizer agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-062",
+    "name": "Potassium schoenite",
+    "category": "fertilizers",
+    "image": "images/fertilizers/potassium-schoenite.svg",
+    "description": "Potassium schoenite agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-063",
+    "name": "Calcium silicate",
+    "category": "fertilizers",
+    "image": "images/fertilizers/calcium-silicate.svg",
+    "description": "Calcium silicate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-064",
+    "name": "Rock dust",
+    "category": "fertilizers",
+    "image": "images/fertilizers/rock-dust.svg",
+    "description": "Rock dust agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-065",
+    "name": "City compost",
+    "category": "fertilizers",
+    "image": "images/fertilizers/city-compost.svg",
+    "description": "City compost agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-066",
+    "name": "Coir pith compost",
+    "category": "fertilizers",
+    "image": "images/fertilizers/coir-pith-compost.svg",
+    "description": "Coir pith compost agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-067",
+    "name": "Press mud",
+    "category": "fertilizers",
+    "image": "images/fertilizers/press-mud.svg",
+    "description": "Press mud agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-068",
+    "name": "Phosphorus rich organic manure",
+    "category": "fertilizers",
+    "image": "images/fertilizers/phosphorus-rich-organic-manure.svg",
+    "description": "Phosphorus rich organic manure agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-069",
+    "name": "Neem coated urea",
+    "category": "fertilizers",
+    "image": "images/fertilizers/neem-coated-urea.svg",
+    "description": "Neem coated urea agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "fer-070",
+    "name": "Nano urea",
+    "category": "fertilizers",
+    "image": "images/fertilizers/nano-urea.svg",
+    "description": "Nano urea agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  }
+]

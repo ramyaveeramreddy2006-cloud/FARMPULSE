@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>FarmPulse — Step-by-Step Visual Architecture Poster</title>
+  <style>
+    body{font-family:'Segoe UI',Arial,sans-serif;background:#f2f5f2;margin:0;padding:24px;color:#0f3822}
+    .poster{max-width:1280px;margin:auto;background:#ffffff;border:3px solid #15803d;border-radius:20px;padding:28px;box-shadow:0 12px 40px rgba(0,0,0,0.08)}
+    .header{background:#e6f5ed;border:2px solid #15803d;border-radius:16px;padding:18px;text-align:center;margin-bottom:22px}
+    .header h1{margin:0;font-size:32px;color:#0f3822}
+    .header p{margin:6px 0 0;color:#166534;font-weight:600}
+    .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+    .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+    .card{border-radius:14px;padding:14px;border:2px solid #ccc;position:relative}
+    .step{display:inline-block;background:#0f3822;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;margin-bottom:6px}
+    .card h3{margin:2px 0 8px;font-size:16px}
+    .card ul{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:#1f2937}
+    .c-green{background:#dcfce7;border-color:#16a34a}
+    .c-blue{background:#dbeafe;border-color:#2563eb}
+    .c-purple{background:#f3e8ff;border-color:#7c3aed}
+    .c-cyan{background:#cffafe;border-color:#0891b2}
+    .c-indigo{background:#e0e7ff;border-color:#4f46e5}
+    .c-pink{background:#fce7f3;border-color:#db2777}
+    .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .thumbs figure{margin:0;text-align:center}
+    .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.15)}
+    .thumbs figcaption{font-size:11px;font-weight:700;margin-top:2px}
+    .arrow-row{text-align:center;font-size:20px;font-weight:800;color:#15803d;margin:4px 0 12px}
+    .outputs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+    .out{background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:10px;text-align:center;font-size:13px;font-weight:700}
+    .printbtn{position:fixed;bottom:20px;right:20px;background:#0f3822;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.2)}
+    @media print{.printbtn{display:none}body{padding:0;background:#fff}}
+  </style>
+</head>
+<body>
+  <button class="printbtn" onclick="window.print()">Print / Save as PDF</button>
+  <div class="poster">
+    <div class="header">
+      <h1>🌱 FarmPulse — Complete Step-by-Step Architecture</h1>
+      <p>AI-Based Smart Agriculture Management System · MERN Stack + Python FastAPI ML · Real Datasets</p>
+    </div>
+
+    <div class="grid4">
+      <div class="card c-green">
+        <span class="step">STEP 1 · USERS</span>
+        <div style="font-size:40px;text-align:center;margin:4px 0">👨‍🌾 🧑‍💼</div>
+        <h3>5 Stakeholders</h3>
+        <ul>
+          <li>Farmer</li>
+          <li>Buyer</li>
+          <li>Middleman</li>
+          <li>Agriculture Officer</li>
+          <li>Cold Storage Operator</li>
+        </ul>
+      </div>
+      <div class="card c-blue">
+        <span class="step">STEP 2 · FRONTEND</span>
+        <div style="font-size:40px;text-align:center;margin:4px 0">💻 📱</div>
+        <h3>React 18 + Vite 6</h3>
+        <ul>
+          <li>Unified Dashboard &amp; Charts</li>
+          <li>22 Crop Lifecycle Pages</li>
+          <li>Orders &amp; 6-Stage Tracking</li>
+          <li>Google Maps &amp; 108 Alerts</li>
+          <li>EN / TE / HI / KN / TA</li>
+        </ul>
+      </div>
+      <div class="card c-purple">
+        <span class="step">STEP 3 · BACKEND</span>
+        <div style="font-size:40px;text-align:center;margin:4px 0">⚙️ 🔗</div>
+        <h3>Node.js + Express 4</h3>
+        <ul>
+          <li>JWT Auth &amp; 5-Role RBAC</li>
+          <li>REST APIs (CRUD)</li>
+          <li>Cold Storage &amp; Transport</li>
+          <li>Live Multi-Role Chat API</li>
+          <li>SMS Alert Gateway API</li>
+        </ul>
+      </div>
+      <div class="card c-green">
+        <span class="step">STEP 4 · DATABASE</span>
+        <div style="font-size:40px;text-align:center;margin:4px 0">🗄️ 🍃</div>
+        <h3>MongoDB Atlas</h3>
+        <ul>
+          <li>Users &amp; Auth Roles</li>
+          <li>Farms, Soil &amp; Crops</li>
+          <li>22 Lifecycle Records</li>
+          <li>Cold Storage &amp; Shipments</li>
+          <li>Orders, Chat &amp; Alerts</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="arrow-row">⬇ Data Flow Into ML Engine, Real Datasets &amp; Crop Lifecycle ⬇</div>
+
+    <div class="grid3">
+      <div class="card c-cyan">
+        <span class="step">STEP 5 · AI / ML ENGINE</span>
+        <div style="font-size:40px;text-align:center;margin:4px 0">🧠 🤖</div>
+        <h3>Python FastAPI + Scikit-Learn</h3>
+        <ul>
+          <li>RandomForest Crop Recommendation</li>
+          <li>Soil-to-Profit Advisor</li>
+          <li>Fertilizer &amp; Irrigation Advice</li>
+          <li>Disease Upload Workflow</li>
+          <li>Yield &amp; Profit Forecasting</li>
+        </ul>
+      </div>
+      <div class="card c-indigo">
+        <span class="step">STEP 6 · REAL DATASETS</span>
+        <h3>Integrated Real Photos</h3>
+        <div class="thumbs">
+          <figure><img src="server/data/images/vegetables-real/tomato.jpg" alt="Tomato"/><figcaption>Tomato</figcaption></figure>
+          <figure><img src="server/data/images/vegetables-real/potato.jpg" alt="Potato"/><figcaption>Potato</figcaption></figure>
+          <figure><img src="server/data/images/vegetables-real/carrot.jpg" alt="Carrot"/><figcaption>Carrot</figcaption></figure>
+          <figure><img src="server/data/images/fruits-real/mango.jpg" alt="Mango"/><figcaption>Mango</figcaption></figure>
+          <figure><img src="server/data/images/fruits-real/apple_red.jpg" alt="Apple"/><figcaption>Apple</figcaption></figure>
+          <figure><img src="server/data/images/soils-real/loamy_soil.png" alt="Loamy Soil"/><figcaption>Loamy Soil</figcaption></figure>
+          <figure><img src="server/data/images/soils-real/alluvial_soil.png" alt="Alluvial Soil"/><figcaption>Alluvial</figcaption></figure>
+        </div>
+      </div>
+      <div class="card c-pink">
+        <span class="step">STEP 7 · 22-STAGE LIFECYCLE</span>
+        <h3>Seed-to-Profit Repeat Cycle</h3>
+        <ul>
+          <li><b>1–5:</b> Land → Soil Test → Prep → Seed → Treat</li>
+          <li><b>6–10:</b> Sow → Germinate → Seedling → Veg → Water</li>
+          <li><b>11–15:</b> Pest → Flower → Fruit → Mature → Harvest</li>
+          <li><b>16–19:</b> Process → Grade → Cold Storage → Transport</li>
+          <li><b>20–22:</b> Market/Sell → Profit Calc → Next Crop Plan</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="border-color:#15803d;background:#fff">
+      <span class="step">STEP 8 · KEY OUTPUTS &amp; IMPACT</span>
+      <div class="outputs">
+        <div class="out">🌱 Soil-to-Profit Advisor</div>
+        <div class="out">❄️ Cold Storage &amp; Pricing</div>
+        <div class="out">🚚 Transportation &amp; Rates</div>
+        <div class="out">📦 6-Stage Live Tracking</div>
+        <div class="out">🗺️ Google Maps &amp; 108</div>
+        <div class="out">💬 Live Multi-Role Chat</div>
+        <div class="out">🔔 SMS &amp; Push Alerts</div>
+        <div class="out">📊 Profit / Loss Reports</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

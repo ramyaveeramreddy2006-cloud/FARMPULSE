@@ -1,0 +1,20 @@
+# Dependencies and generated builds
+node_modules/
+**/node_modules/
+client/dist/
+client/android/.gradle/
+client/android/.idea/
+client/android/**/build/
+client/android/local.properties
+**/__pycache__/
+*.py[cod]
+
+# Secrets and runtime state
+**/.env
+**/.env.*
+!**/.env.example
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Dataset archives are curated at the WDMS repository root
+/data/datasets/*.zip

@@ -1,0 +1,32 @@
+# Local tools and private state
+.sta/
+.vscode/
+.orkestra/
+
+# Dependencies, caches and generated output
+**/node_modules/
+**/__pycache__/
+**/*.py[cod]
+**/dist/
+**/build/
+**/.gradle/
+**/.idea/
+
+# Environment secrets; keep example templates
+**/.env
+**/.env.*
+!**/.env.example
+
+# Runtime uploads and local datasets not approved for publication
+/farmpulse/server/uploads/*
+!/farmpulse/server/uploads/.gitkeep
+/farmpulse/data/datasets/*.zip
+
+# Root ZIP allowlist: curated, individually GitHub-compatible datasets
+/*.zip
+!/FarmPulse_20_Page_Dataset_Resources.zip
+!/Vegetable Recognition Dataset.zip
+!/archive.zip
+!/archive (1).zip
+!/archive (2).zip
+!/archive (4).zip

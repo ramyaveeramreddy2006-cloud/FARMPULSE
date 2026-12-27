@@ -1,0 +1,18 @@
+import mongoose from 'mongoose';
+const schema=(fields)=>new mongoose.Schema(fields,{timestamps:true});
+export const User=mongoose.model('User',schema({name:{type:String,required:true},email:{type:String,unique:true,required:true,lowercase:true},phone:String,passwordHash:{type:String,required:true},role:{type:String,enum:['farmer','buyer','middleman','officer','cold_storage','admin'],default:'farmer'},district:String,active:{type:Boolean,default:true}}));
+export const Farm=mongoose.model('Farm',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User',required:true},name:String,location:String,district:String,areaAcres:Number,irrigation:String}));
+export const Soil=mongoose.model('Soil',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},farm:{type:mongoose.Schema.Types.ObjectId,ref:'Farm'},ph:Number,nitrogen:Number,phosphorus:Number,potassium:Number,testedOn:Date}));
+export const Crop=mongoose.model('Crop',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},farm:{type:mongoose.Schema.Types.ObjectId,ref:'Farm'},name:String,season:String,sowingDate:Date,areaAcres:Number,status:{type:String,default:'Growing'}}));
+export const Expense=mongoose.model('Expense',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},crop:{type:mongoose.Schema.Types.ObjectId,ref:'Crop'},category:String,amount:Number,date:Date,note:String}));
+export const Sale=mongoose.model('Sale',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},crop:{type:mongoose.Schema.Types.ObjectId,ref:'Crop'},quantityKg:Number,pricePerKg:Number,buyerName:String,date:Date}));
+export const Listing=mongoose.model('Listing',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},cropName:String,quantityKg:Number,pricePerKg:Number,location:String,district:String,description:String,status:{type:String,default:'Open'}}));
+export const Order=mongoose.model('Order',schema({listing:{type:mongoose.Schema.Types.ObjectId,ref:'Listing'},buyer:{type:mongoose.Schema.Types.ObjectId,ref:'User'},farmer:{type:mongoose.Schema.Types.ObjectId,ref:'User'},quantityKg:Number,message:String,status:{type:String,default:'Pending'}}));
+export const Advisory=mongoose.model('Advisory',schema({author:{type:mongoose.Schema.Types.ObjectId,ref:'User'},title:String,body:String,crop:String,district:String,language:{type:String,default:'English'}}));
+export const MarketPrice=mongoose.model('MarketPrice',schema({crop:String,market:String,district:String,date:Date,pricePerQuintal:Number}));
+export const Upload=mongoose.model('Upload',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},filename:String,originalName:String,mimeType:String,size:Number,analysisStatus:String,analysisNote:String}));
+export const LifecycleRecord=mongoose.model('LifecycleRecord',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},stage:String,crop:String,date:String,status:{type:String,default:'Planned'},notes:String}));
+export const ColdStorageBatch=mongoose.model('ColdStorageBatch',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},produce:String,batch:String,quantity:Number,temperature:Number,chamber:String}));
+export const Shipment=mongoose.model('Shipment',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},batch:String,vehicle:String,from:String,to:String,driver:String,status:{type:String,default:'Scheduled'}}));
+export const SmsAlert=mongoose.model('SmsAlert',schema({owner:{type:mongoose.Schema.Types.ObjectId,ref:'User'},order:String,phone:String,channels:String,message:String,status:{type:String,default:'queued-demo'}}));
+export const ChatMessage=mongoose.model('ChatMessage',schema({sender:String,role:{type:String,default:'Farmer'},text:String,room:{type:String,default:'general'}}));

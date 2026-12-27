@@ -1,0 +1,121 @@
+[
+    {
+        "id":  "veg-001",
+        "name":  "Tomato",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/tomato.jpg",
+        "description":  "Tomato agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-002",
+        "name":  "Potato",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/potato.jpg",
+        "description":  "Potato agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-003",
+        "name":  "Onion",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/onion.jpg",
+        "description":  "Onion agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-004",
+        "name":  "Brinjal",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/brinjal.jpg",
+        "description":  "Brinjal agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-006",
+        "name":  "Green chilli",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/chilli.jpg",
+        "description":  "Green chilli agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-007",
+        "name":  "Capsicum",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/capsicum.jpg",
+        "description":  "Capsicum agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-008",
+        "name":  "Cabbage",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/cabbage.jpg",
+        "description":  "Cabbage agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-009",
+        "name":  "Cauliflower",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/cauliflower.jpg",
+        "description":  "Cauliflower agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-010",
+        "name":  "Carrot",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/carrot.jpg",
+        "description":  "Carrot agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-012",
+        "name":  "Beetroot",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/beetroot.jpg",
+        "description":  "Beetroot agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-023",
+        "name":  "Cucumber",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/cucumber.jpg",
+        "description":  "Cucumber agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-031",
+        "name":  "Sweet corn",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/sweet_corn.jpg",
+        "description":  "Sweet corn agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-035",
+        "name":  "Garlic",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/garlic.jpg",
+        "description":  "Garlic agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-036",
+        "name":  "Ginger",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/ginger.jpg",
+        "description":  "Ginger agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-041",
+        "name":  "Mushroom",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/mushroom.jpg",
+        "description":  "Mushroom agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-047",
+        "name":  "Zucchini",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/zucchini.jpg",
+        "description":  "Zucchini agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "veg-048",
+        "name":  "Celery",
+        "category":  "vegetables",
+        "image":  "images/vegetables-real/celery.jpg",
+        "description":  "Celery agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    }
+]

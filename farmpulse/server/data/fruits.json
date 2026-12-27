@@ -1,0 +1,191 @@
+[
+    {
+        "id":  "fru-001",
+        "name":  "Mango",
+        "category":  "fruits",
+        "image":  "images/fruits-real/mango.jpg",
+        "description":  "Mango agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-002",
+        "name":  "Banana",
+        "category":  "fruits",
+        "image":  "images/fruits-real/banana.jpg",
+        "description":  "Banana agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-003",
+        "name":  "Apple",
+        "category":  "fruits",
+        "image":  "images/fruits-real/apple_red.jpg",
+        "description":  "Apple agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-004",
+        "name":  "Orange",
+        "category":  "fruits",
+        "image":  "images/fruits-real/orange.jpg",
+        "description":  "Orange agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-005",
+        "name":  "Papaya",
+        "category":  "fruits",
+        "image":  "images/fruits-real/papaya.jpg",
+        "description":  "Papaya agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-006",
+        "name":  "Guava",
+        "category":  "fruits",
+        "image":  "images/fruits-real/guava.jpg",
+        "description":  "Guava agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-007",
+        "name":  "Pomegranate",
+        "category":  "fruits",
+        "image":  "images/fruits-real/pomegranate.jpg",
+        "description":  "Pomegranate agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-008",
+        "name":  "Grapes",
+        "category":  "fruits",
+        "image":  "images/fruits-real/grape_white.jpg",
+        "description":  "Grapes agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-009",
+        "name":  "Watermelon",
+        "category":  "fruits",
+        "image":  "images/fruits-real/watermelon.jpg",
+        "description":  "Watermelon agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-011",
+        "name":  "Pineapple",
+        "category":  "fruits",
+        "image":  "images/fruits-real/pineapple.jpg",
+        "description":  "Pineapple agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-013",
+        "name":  "Lemon",
+        "category":  "fruits",
+        "image":  "images/fruits-real/lemon.jpg",
+        "description":  "Lemon agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-021",
+        "name":  "Strawberry",
+        "category":  "fruits",
+        "image":  "images/fruits-real/strawberry.jpg",
+        "description":  "Strawberry agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-022",
+        "name":  "Avocado",
+        "category":  "fruits",
+        "image":  "images/fruits-real/avocado.jpg",
+        "description":  "Avocado agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-023",
+        "name":  "Pear",
+        "category":  "fruits",
+        "image":  "images/fruits-real/pear.jpg",
+        "description":  "Pear agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-024",
+        "name":  "Peach",
+        "category":  "fruits",
+        "image":  "images/fruits-real/peach.jpg",
+        "description":  "Peach agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-025",
+        "name":  "Plum",
+        "category":  "fruits",
+        "image":  "images/fruits-real/plum.jpg",
+        "description":  "Plum agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-027",
+        "name":  "Kiwi",
+        "category":  "fruits",
+        "image":  "images/fruits-real/kiwi.jpg",
+        "description":  "Kiwi agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-028",
+        "name":  "fig",
+        "category":  "fruits",
+        "image":  "images/fruits-real/fig.jpg",
+        "description":  "fig agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-029",
+        "name":  "Dates",
+        "category":  "fruits",
+        "image":  "images/fruits-real/dates.jpg",
+        "description":  "Dates agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-034",
+        "name":  "Passion fruit",
+        "category":  "fruits",
+        "image":  "images/fruits-real/passion_fruit.jpg",
+        "description":  "Passion fruit agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-037",
+        "name":  "Mulberry",
+        "category":  "fruits",
+        "image":  "images/fruits-real/mulberry.jpg",
+        "description":  "Mulberry agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-038",
+        "name":  "Raspberry",
+        "category":  "fruits",
+        "image":  "images/fruits-real/raspberry.jpg",
+        "description":  "Raspberry agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-039",
+        "name":  "Blueberry",
+        "category":  "fruits",
+        "image":  "images/fruits-real/blueberry.jpg",
+        "description":  "Blueberry agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-040",
+        "name":  "Blackberry",
+        "category":  "fruits",
+        "image":  "images/fruits-real/blackberry.jpg",
+        "description":  "Blackberry agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-041",
+        "name":  "Cherry",
+        "category":  "fruits",
+        "image":  "images/fruits-real/cherry.jpg",
+        "description":  "Cherry agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-042",
+        "name":  "Apricot",
+        "category":  "fruits",
+        "image":  "images/fruits-real/apricot.jpg",
+        "description":  "Apricot agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    },
+    {
+        "id":  "fru-045",
+        "name":  "Rambutan",
+        "category":  "fruits",
+        "image":  "images/fruits-real/rambutan.jpg",
+        "description":  "Rambutan agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+    }
+]

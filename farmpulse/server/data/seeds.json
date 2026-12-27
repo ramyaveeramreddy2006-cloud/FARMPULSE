@@ -1,0 +1,72 @@
+[
+    {
+        "id":  "seed-1",
+        "name":  "Almond Seed",
+        "category":  "seeds",
+        "description":  "Almond Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/almonds.jpg"
+    },
+    {
+        "id":  "seed-2",
+        "name":  "Bean Pod Seed",
+        "category":  "seeds",
+        "description":  "Bean Pod Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/bean_pod.jpg"
+    },
+    {
+        "id":  "seed-3",
+        "name":  "Cashew Seed",
+        "category":  "seeds",
+        "description":  "Cashew Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/cashew_seed.jpg"
+    },
+    {
+        "id":  "seed-4",
+        "name":  "Chestnut Seed",
+        "category":  "seeds",
+        "description":  "Chestnut Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/chestnut.jpg"
+    },
+    {
+        "id":  "seed-5",
+        "name":  "Corn / Maize Seed",
+        "category":  "seeds",
+        "description":  "Corn / Maize Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/corn_seed.jpg"
+    },
+    {
+        "id":  "seed-6",
+        "name":  "Hazelnut Seed",
+        "category":  "seeds",
+        "description":  "Hazelnut Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/hazelnut.jpg"
+    },
+    {
+        "id":  "seed-7",
+        "name":  "Pecan Nut Seed",
+        "category":  "seeds",
+        "description":  "Pecan Nut Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/pecan.jpg"
+    },
+    {
+        "id":  "seed-8",
+        "name":  "Peanut / Groundnut Seed",
+        "category":  "seeds",
+        "description":  "Peanut / Groundnut Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/peanut.jpg"
+    },
+    {
+        "id":  "seed-9",
+        "name":  "Pistachio Seed",
+        "category":  "seeds",
+        "description":  "Pistachio Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/pistachio.jpg"
+    },
+    {
+        "id":  "seed-10",
+        "name":  "Walnut Seed",
+        "category":  "seeds",
+        "description":  "Walnut Seed real seed image from Fruits-360 dataset.",
+        "image":  "images/seeds-real/walnut.jpg"
+    }
+]

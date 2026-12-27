@@ -1,0 +1,142 @@
+[
+  {
+    "id": "soi-001",
+    "name": "Alluvial",
+    "category": "soils",
+    "image": "images/soils/alluvial.svg",
+    "description": "Alluvial agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-002",
+    "name": "Black cotton",
+    "category": "soils",
+    "image": "images/soils/black-cotton.svg",
+    "description": "Black cotton agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-003",
+    "name": "Red",
+    "category": "soils",
+    "image": "images/soils/red.svg",
+    "description": "Red agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-004",
+    "name": "Laterite",
+    "category": "soils",
+    "image": "images/soils/laterite.svg",
+    "description": "Laterite agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-005",
+    "name": "Mountain",
+    "category": "soils",
+    "image": "images/soils/mountain.svg",
+    "description": "Mountain agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-006",
+    "name": "Desert",
+    "category": "soils",
+    "image": "images/soils/desert.svg",
+    "description": "Desert agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-007",
+    "name": "Saline",
+    "category": "soils",
+    "image": "images/soils/saline.svg",
+    "description": "Saline agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-008",
+    "name": "Alkaline",
+    "category": "soils",
+    "image": "images/soils/alkaline.svg",
+    "description": "Alkaline agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-009",
+    "name": "Peaty",
+    "category": "soils",
+    "image": "images/soils/peaty.svg",
+    "description": "Peaty agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-010",
+    "name": "Forest",
+    "category": "soils",
+    "image": "images/soils/forest.svg",
+    "description": "Forest agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-011",
+    "name": "Sandy",
+    "category": "soils",
+    "image": "images/soils/sandy.svg",
+    "description": "Sandy agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-012",
+    "name": "Clay",
+    "category": "soils",
+    "image": "images/soils/clay.svg",
+    "description": "Clay agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-013",
+    "name": "Silty",
+    "category": "soils",
+    "image": "images/soils/silty.svg",
+    "description": "Silty agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-014",
+    "name": "Loamy",
+    "category": "soils",
+    "image": "images/soils/loamy.svg",
+    "description": "Loamy agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-015",
+    "name": "Sandy loam",
+    "category": "soils",
+    "image": "images/soils/sandy-loam.svg",
+    "description": "Sandy loam agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-016",
+    "name": "Clay loam",
+    "category": "soils",
+    "image": "images/soils/clay-loam.svg",
+    "description": "Clay loam agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-017",
+    "name": "Silt loam",
+    "category": "soils",
+    "image": "images/soils/silt-loam.svg",
+    "description": "Silt loam agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-018",
+    "name": "Gravelly",
+    "category": "soils",
+    "image": "images/soils/gravelly.svg",
+    "description": "Gravelly agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-019",
+    "name": "Shallow red",
+    "category": "soils",
+    "image": "images/soils/shallow-red.svg",
+    "description": "Shallow red agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  },
+  {
+    "id": "soi-020",
+    "name": "Deep black",
+    "category": "soils",
+    "image": "images/soils/deep-black.svg",
+    "description": "Deep black agriculture reference record. Verify local variety, season and recommendations with your agriculture officer."
+  }
+]

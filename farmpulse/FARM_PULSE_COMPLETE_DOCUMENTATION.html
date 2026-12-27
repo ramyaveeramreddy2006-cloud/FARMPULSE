@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>FarmPulse — In-Depth Academic Project Report</title>
+  <style>
+    body{font-family:'Segoe UI',Arial,sans-serif;line-height:1.68;color:#1f2937;background:#f5f6f0;margin:0;padding:32px}
+    .doc{max-width:980px;margin:auto;background:#fff;padding:52px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,0.06)}
+    .cover{text-align:center;border-bottom:3px solid #15803d;padding-bottom:28px;margin-bottom:32px}
+    h1{color:#0f3822;font-size:34px;margin:0 0 8px}
+    h2{color:#0f3822;border-bottom:2px solid #dcfce7;padding-bottom:6px;margin-top:34px}
+    h3{color:#166534;margin-top:18px}
+    .sub{color:#4b5563;font-size:16px}
+    table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+    th,td{border:1px solid #d1d5db;padding:9px 11px;text-align:left;vertical-align:top}
+    th{background:#e6f5ed;color:#0f3822}
+    code,pre{background:#f3f4f6;border-radius:6px;font-family:Consolas,monospace}
+    pre{padding:14px;overflow-x:auto;font-size:13px}
+    .printbtn{position:fixed;bottom:20px;right:20px;background:#0f3822;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.2)}
+    @media print{.printbtn{display:none}body{background:#fff;padding:0}.doc{box-shadow:none;padding:24px}}
+  </style>
+</head>
+<body>
+  <button class="printbtn" onclick="window.print()">Download / Save as PDF</button>
+  <div class="doc">
+    <div class="cover">
+      <h1>FarmPulse — AI-Based Smart Agriculture Management System</h1>
+      <div class="sub">Complete In-Depth Project Report · MERN Stack + Python FastAPI ML</div>
+      <p style="margin-top:10px;font-size:14px;color:#166534"><strong>SDG 9 (Industry, Innovation &amp; Infrastructure) · SDG 12 (Responsible Consumption &amp; Production)</strong></p>
+    </div>
+
+    <h2>1. Abstract</h2>
+    <p><strong>FarmPulse</strong> is a full-stack, mobile-responsive smart agriculture platform built using the <strong>MERN Stack</strong> (MongoDB, Express.js, React.js, Node.js) integrated with a <strong>Python FastAPI Machine Learning microservice</strong>. It digitizes the entire <strong>22-stage crop lifecycle</strong>—from land selection and soil testing through cold storage, transportation, marketplace selling, and profit calculation—while uniting five agricultural stakeholders (Farmer, Buyer, Middleman, Agriculture Officer, and Cold Storage Operator) in a single multilingual ecosystem supporting English, Telugu, Hindi, Kannada, and Tamil.</p>
+
+    <h2>2. Problem Statement</h2>
+    <ul>
+      <li>Farmers lack a unified digital platform to track crop stages, soil health, expenses, and profits.</li>
+      <li>High post-harvest losses occur due to limited visibility into nearby cold-storage facilities, wait days, temperatures, and transparent transport pricing.</li>
+      <li>Multi-layered supply chains hide fair market prices and delay communication between farmers, buyers, and middlemen.</li>
+      <li>Language barriers and lack of quick emergency access (108 ambulance / nearby hospitals) hinder rural adoption.</li>
+    </ul>
+
+    <h2>3. Objectives</h2>
+    <ol>
+      <li>Provide dedicated, persistent tracking pages for all <strong>22 stages of the crop lifecycle</strong> with a repeat-cycle workflow.</li>
+      <li>Enable <strong>5 stakeholder roles</strong> to register, log in securely (JWT), and collaborate in real time.</li>
+      <li>Deliver a <strong>Soil-to-Profit Advisor</strong> showing best crops, seeds, fertilizers, watering schedules, cold-storage wait days/prices, buyer rates, and estimated profit/loss per acre.</li>
+      <li>Provide transparent <strong>Cold Storage</strong> and <strong>Transportation</strong> pricing, plus 6-stage Flipkart/Zomato-style order tracking with Google Maps and SMS alerts.</li>
+      <li>Ensure accessibility via full-page translation (EN/TE/HI/KN/TA), a mobile bottom navigation bar, and one-tap <strong>108 Emergency &amp; Nearby Hospitals</strong> access.</li>
+    </ol>
+
+    <h2>4. Existing System vs. Proposed System</h2>
+    <table>
+      <tr><th>Aspect</th><th>Existing System</th><th>FarmPulse (Proposed)</th></tr>
+      <tr><td>Crop Tracking</td><td>Paper notebooks / scattered notes</td><td>22 separate digital lifecycle pages with persistence</td></tr>
+      <tr><td>Cold Storage &amp; Transport</td><td>Manual phone calls, unclear pricing</td><td>Nearby facility &amp; vehicle comparison tables with rates</td></tr>
+      <tr><td>Order Tracking</td><td>No live visibility</td><td>6-stage visual timeline, ETA, Google Maps, SMS alerts</td></tr>
+      <tr><td>Stakeholder Chat</td><td>Disconnected apps</td><td>Built-in multi-role live chat (Farmer, Buyer, Middleman, Officer)</td></tr>
+      <tr><td>Language Support</td><td>English only</td><td>Full-page EN / Telugu / Hindi / Kannada / Tamil</td></tr>
+      <tr><td>Farmer Safety</td><td>Not integrated</td><td>One-tap 108, Kisan Call Centre, nearby hospitals &amp; maps</td></tr>
+    </table>
+
+    <h2>5. Technologies Used</h2>
+    <table>
+      <tr><th>Layer</th><th>Technology</th><th>Purpose</th></tr>
+      <tr><td>Frontend</td><td>React 18, Vite 6, React Router 7, Recharts, Lucide Icons</td><td>SPA UI, routing, charts, responsive mobile bottom nav</td></tr>
+      <tr><td>Localization</td><td>Google Translate Web Element</td><td>Full-page translation across 45+ pages</td></tr>
+      <tr><td>Backend</td><td>Node.js, Express 4, JWT, bcryptjs, Multer, CORS</td><td>REST APIs, role-based auth, image upload, static assets</td></tr>
+      <tr><td>Database</td><td>MongoDB Atlas / Mongoose ODM</td><td>Persistent storage for users, farms, orders, chat, alerts</td></tr>
+      <tr><td>ML Engine</td><td>Python, FastAPI, Scikit-Learn, Pandas, Joblib</td><td>RandomForest crop recommendation microservice</td></tr>
+      <tr><td>Deployment</td><td>Vercel (Client), Render (API/ML), MongoDB Atlas</td><td>Production cloud hosting</td></tr>
+    </table>
+
+    <h2>6. Complete Page-by-Page Breakdown &amp; Purpose</h2>
+    <table>
+      <tr><th>#</th><th>Page Name</th><th>Route</th><th>Primary Use</th></tr>
+      <tr><td>01</td><td>Home</td><td><code>/</code></td><td>Landing page introducing FarmPulse ecosystem &amp; quick links</td></tr>
+      <tr><td>02</td><td>Dashboard</td><td><code>/dashboard</code></td><td>Unified overview with stats, role portals, real veg/fruit photos, charts &amp; P&amp;L</td></tr>
+      <tr><td>03</td><td>Farm &amp; Soil Management</td><td><code>/farms</code></td><td>Create farm plots and record lab soil pH / N-P-K tests</td></tr>
+      <tr><td>04</td><td>Crop Management</td><td><code>/crops</code></td><td>Track active crops by season, area, status &amp; seed catalog</td></tr>
+      <tr><td>05</td><td>Smart Crop Suggestion</td><td><code>/suggest</code></td><td>Soil-to-Profit Advisor (crops, seeds, fertilizers, water, cold storage, buyer rate, profit)</td></tr>
+      <tr><td>06</td><td>Expense, Sales &amp; Profit/Loss</td><td><code>/finance</code></td><td>Record farm expenses/sales and view net profit or loss</td></tr>
+      <tr><td>07</td><td>Market Price Information</td><td><code>/prices</code></td><td>Mandi price trend charts &amp; district-level price tables</td></tr>
+      <tr><td>08</td><td>Buyer Marketplace</td><td><code>/marketplace</code></td><td>Browse produce listings and place buyer orders</td></tr>
+      <tr><td>09</td><td>Farmer–Buyer Interaction</td><td><code>/interaction</code></td><td>Disease leaf image upload + live multi-role chat (Farmer/Buyer/Middleman/Officer)</td></tr>
+      <tr><td>10</td><td>Orders</td><td><code>/orders</code></td><td>Manage incoming orders, update status, jump to live tracking</td></tr>
+      <tr><td>11</td><td>Order Tracking</td><td><code>/tracking</code></td><td>6-stage timeline, ETA, OpenStreetMap + Google Maps, SMS/WhatsApp alert log</td></tr>
+      <tr><td>12</td><td>Cold Storage</td><td><code>/cold-storage</code></td><td>Store batches, monitor temperatures &amp; compare nearby cold-storage rates</td></tr>
+      <tr><td>13</td><td>Transportation</td><td><code>/transportation</code></td><td>Schedule shipments &amp; compare nearby vehicle fares</td></tr>
+      <tr><td>14</td><td>Accounts</td><td><code>/accounts</code></td><td>Overview of all 6 stakeholder role responsibilities</td></tr>
+      <tr><td>15</td><td>Emergency &amp; 108</td><td><code>/emergency</code></td><td>One-tap 108/100/101/Kisan helpline, nearby hospitals &amp; emergency alerts</td></tr>
+      <tr><td>16</td><td>Advanced Phase</td><td><code>/advanced</code></td><td>Live backend status, DB counts &amp; active software module links</td></tr>
+      <tr><td>17</td><td>Agricultural Advisories</td><td><code>/advisories</code></td><td>District-level advisories published by officers</td></tr>
+      <tr><td>18</td><td>Officer Dashboard</td><td><code>/officer</code></td><td>Platform reach metrics &amp; advisory publishing form</td></tr>
+      <tr><td>19</td><td>Admin Dashboard</td><td><code>/admin</code></td><td>Manage user accounts &amp; enable/disable access</td></tr>
+      <tr><td>20</td><td>Fruits &amp; Vegetables Library</td><td><code>/catalog</code></td><td>17 real vegetable JPGs &amp; 27 real fruit JPGs (zero placeholders)</td></tr>
+      <tr><td>21</td><td>Seeds &amp; Fertilizers Library</td><td><code>/inputs</code></td><td>60 seeds &amp; 70 fertilizer reference entries</td></tr>
+      <tr><td>22</td><td>Soil Intelligence</td><td><code>/soil-library</code></td><td>6 real soil photos + 20 soil reference types</td></tr>
+      <tr><td>23</td><td>District Agriculture Analytics</td><td><code>/district-analytics</code></td><td>Coverage of all 33 Telangana districts</td></tr>
+      <tr><td>24</td><td>Dataset &amp; AI Training Centre</td><td><code>/dataset-lab</code></td><td>Essential 6 Core Datasets + 14 Additional Datasets (11–24)</td></tr>
+      <tr><td>25–46</td><td>22 Crop Lifecycle Pages</td><td><code>/lifecycle/*</code></td><td>Dedicated page per stage from Land Selection (1) to Next Crop Planning (22) with Previous/Next/Repeat Cycle navigation</td></tr>
+    </table>
+
+    <h2>7. Datasets &amp; ML Microservice</h2>
+    <ul>
+      <li><strong>Real Images Integrated:</strong> 17 Vegetables (<code>Vegetable Recognition Dataset.zip</code> &amp; <code>Fruits-360</code>), 27 Fruits (<code>Fruits-360</code>), 6 Soil Types (<code>archive.zip</code>).</li>
+      <li><strong>Fertilizer Dataset:</strong> <code>FertilizersProduct.csv</code> (19.7 MB from <code>archive (1).zip</code>).</li>
+      <li><strong>Core 6 External Datasets:</strong> Crop Recommendation (Kaggle), PlantVillage Disease Images, Indian Crop Production, NASA POWER Weather, Daily Mandi Prices (data.gov.in), FAO Crop Calendar.</li>
+      <li><strong>ML Service (<code>farmpulse/ml/</code>):</strong> <code>train_crop_model.py</code> trains a <code>RandomForestClassifier</code> and <code>api.py</code> serves <code>POST /predict</code> with top 3 crop recommendations and confidence scores.</li>
+    </ul>
+
+    <h2>8. Future Scope &amp; Enhancements</h2>
+    <ul>
+      <li>Live SMS/WhatsApp dispatch via Twilio or MSG91 production keys.</li>
+      <li>Automated daily Mandi price sync using live <code>data.gov.in</code> API keys.</li>
+      <li>Online escrow payments using UPI / Razorpay between buyers and farmers.</li>
+      <li>Full CNN deep-learning training on PlantVillage (54,306 leaf images) for real-time disease classification.</li>
+      <li>Pilot deployment with farmers in Kodad / Suryapet districts to measure post-harvest loss reduction and income growth.</li>
+    </ul>
+
+    <h2>9. Conclusion</h2>
+    <p>FarmPulse demonstrates how modern full-stack web engineering and machine learning can solve real-world agricultural challenges end-to-end. By combining 22-stage lifecycle tracking, transparent cold-storage and transport pricing, live multi-role communication, multilingual accessibility, and farmer safety into one cohesive platform, it provides strong practical value for farmers, hackathons (SIH, MSME, Tejas), startup pitches, and technical interviews.</p>
+
+    <h2>10. How to Run Locally</h2>
+    <pre># Terminal 1 — Backend API (port 5001)
+cd farmpulse/server
+npm run dev
+
+# Terminal 2 — Frontend Client (port 5174)
+cd farmpulse/client
+npm run dev
+
+# Terminal 3 — ML Microservice (port 8000, optional)
+cd farmpulse/ml
+pip install -r requirements.txt
+python train_crop_model.py
+uvicorn api:app --host 0.0.0.0 --port 8000</pre>
+  </div>
+</body>
+</html>

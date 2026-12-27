@@ -1,0 +1,12 @@
+FarmPulse API local base URL: http://localhost:5000
+Health: GET /api/health
+Auth: POST /api/auth/register, POST /api/auth/login, GET /api/auth/me
+Dashboard: GET /api/dashboard
+Farm records: /api/farms, /api/soils, /api/crops, /api/expenses, /api/sales
+Suggestions: POST /api/suggest
+Market: GET /api/market/prices
+Marketplace: GET/POST /api/listings; POST/GET /api/orders; PATCH /api/orders/:id
+Advisories: GET/POST/DELETE /api/advisories
+Staff: GET /api/admin/stats; GET /api/admin/users; PATCH /api/admin/users/:id/active
+Disease image upload: POST /api/disease/scan (multipart field: image)
+Catalog: GET /api/catalog/:category; GET /api/districts

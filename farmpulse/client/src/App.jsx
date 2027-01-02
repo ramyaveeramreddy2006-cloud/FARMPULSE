@@ -5,7 +5,8 @@ import {
   LogOut, Menu, Mic, Send, Globe, Camera, Search, CloudRain, Trash2, Download
 } from 'lucide-react';
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, LineChart, Line, CartesianGrid
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, LineChart, Line, CartesianGrid,
+  PieChart, Pie, Cell, Legend
 } from 'recharts';
 import districtsData from './districts.json';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -1271,20 +1272,55 @@ function Dashboard({ user, t }) {
                   <XAxis dataKey="month" />
                   <YAxis />
                   <Tooltip />
-                  <Bar dataKey="expense" fill="#e5a13b" radius={[5, 5, 0, 0]} />
-                  <Bar dataKey="revenue" fill="#12834d" radius={[5, 5, 0, 0]} />
+                  <Legend />
+                  <Bar dataKey="expense" name="Expenses (₹)" fill="#e5a13b" radius={[5, 5, 0, 0]} />
+                  <Bar dataKey="revenue" name="Sales (₹)" fill="#12834d" radius={[5, 5, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <div className="notice">No expense or sale activity is recorded for your account yet.</div>}
+          ) : (
+            <div className="notice">
+              No expense or sale activity is recorded for this account yet. <Link to="/farms"><b>Add a farm</b></Link> or <Link to="/finance"><b>record an expense / sale</b></Link> to populate the graph.
+            </div>
+          )}
         </div>
         <div className="panel">
-          <h3>Crop-wise profit and loss</h3>
-          <DataTable
-            heads={['Crop', 'Expense', 'Revenue', 'Profit / Loss']}
-            rows={(data?.cropSummary || []).map(x => [x.crop, money(x.expense), money(x.revenue), money(x.profit)])}
-          />
+          <h3>Stakeholder &amp; financial breakdown</h3>
+          {(() => {
+            const pieItems = [
+              { name: 'Farms', value: Number(data?.farms) || 0, color: '#12834d' },
+              { name: 'Crops', value: Number(data?.crops) || 0, color: '#2ea56a' },
+              { name: 'Cold Storage', value: Number(data?.coldStorage) || 0, color: '#0ea5e9' },
+              { name: 'Shipments', value: Number(data?.shipments) || 0, color: '#6366f1' },
+              { name: 'Listings', value: Number(data?.listings) || 0, color: '#e5a13b' },
+              { name: 'Active Orders', value: Number(data?.platformOrders) || 0, color: '#ef4444' }
+            ].filter(x => x.value > 0);
+            return pieItems.length ? (
+              <div className="chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieItems} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={85} innerRadius={42} paddingAngle={3} label>
+                      {pieItems.map(entry => <Cell key={entry.name} fill={entry.color} />)}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="notice">
+                No platform activity recorded in MongoDB Atlas yet. Create farms, crops, cold-storage batches, or listings to see the pie chart.
+              </div>
+            );
+          })()}
         </div>
+      </div>
+      <div className="panel">
+        <h3>Crop-wise profit and loss</h3>
+        <DataTable
+          heads={['Crop', 'Expense', 'Revenue', 'Profit / Loss']}
+          rows={(data?.cropSummary || []).map(x => [x.crop, money(x.expense), money(x.revenue), money(x.profit)])}
+        />
       </div>
     </>
   );

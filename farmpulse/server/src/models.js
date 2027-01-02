@@ -207,15 +207,30 @@ export const ColdStorageBatch = mongoose.model('ColdStorageBatch', schema({
   breachActive: { type: Boolean, default: false }
 }));
 
+export const IoTDevice = mongoose.model('IoTDevice', schema({
+  name: { type: String, required: true, trim: true, maxlength: 80 },
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  batch: { type: mongoose.Schema.Types.ObjectId, ref: 'ColdStorageBatch', required: true, index: true },
+  tokenHash: { type: String, required: true, select: false, unique: true },
+  active: { type: Boolean, default: true },
+  lastSeenAt: Date,
+  lastIp: String
+}));
+
 export const SensorReading = mongoose.model('SensorReading', schema({
   batch: { type: mongoose.Schema.Types.ObjectId, ref: 'ColdStorageBatch', required: true, index: true },
+  device: { type: mongoose.Schema.Types.ObjectId, ref: 'IoTDevice', index: true },
   batchCode: String,
   chamber: String,
   temperature: { type: Number, required: true },
   humidity: { type: Number, default: 0 },
+  soilMoisturePct: { type: Number, min: 0, max: 100 },
+  rainDetected: { type: Boolean },
+  lightLux: { type: Number, min: 0, max: 200000 },
+  irrigationAdvice: { type: String, enum: ['irrigation-review', 'rain-lock', 'soil-moisture-ok', 'not-applicable'], default: 'not-applicable' },
   breached: { type: Boolean, default: false },
   source: { type: String, default: 'manual' },
-  recordedAt: { type: Date, default: Date.now }
+  recordedAt: { type: Date, default: Date.now, index: true }
 }));
 
 export const Shipment = mongoose.model('Shipment', schema({

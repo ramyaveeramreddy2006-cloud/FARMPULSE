@@ -7,13 +7,19 @@ import {
 const DISTRICTS = ['Hyderabad', 'Rangareddy', 'Warangal', 'Nalgonda', 'Suryapet', 'Khammam', 'Nizamabad', 'Karimnagar', 'Adilabad', 'Mahabubnagar', 'Medak', 'Siddipet', 'Sangareddy'];
 
 // 1. Live IoT Telemetry Simulator + Real-Time Breach Chart
-export function IoTSimulatorPage({ api, notifyToast }) {
+export function IoTSimulatorPage({ api, notifyToast, user }) {
   const [batches, setBatches] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [readings, setReadings] = useState([]);
+  const [statusRows, setStatusRows] = useState([]);
+  const [devices, setDevices] = useState([]);
+  const [deviceName, setDeviceName] = useState('ESP32 cold-store sensor');
+  const [deviceToken, setDeviceToken] = useState('');
+  const [deviceBatch, setDeviceBatch] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [lastBreach, setLastBreach] = useState(null);
   const timerRef = useRef(null);
+  const hardwareTimerRef = useRef(null);
 
   const loadBatches = useCallback(() => {
     api('/cold-storage').then(rows => {
@@ -26,8 +32,17 @@ export function IoTSimulatorPage({ api, notifyToast }) {
     api('/next/iot/readings-latest' + (id ? `?batchId=${id}` : '')).then(setReadings).catch(() => {});
   }, [api]);
 
+  const loadHardwareStatus = useCallback(() => {
+    api('/next/iot/status').then(rows => setStatusRows(rows || [])).catch(() => {});
+    if (['admin', 'officer'].includes(user?.role)) api('/next/iot/devices').then(rows => setDevices(rows || [])).catch(() => {});
+  }, [api, user?.role]);
+
   useEffect(() => { loadBatches(); }, [loadBatches]);
-  useEffect(() => { loadReadings(selectedId); }, [loadReadings, selectedId]);
+  useEffect(() => { loadReadings(selectedId); loadHardwareStatus(); }, [loadReadings, loadHardwareStatus, selectedId]);
+  useEffect(() => {
+    hardwareTimerRef.current = setInterval(() => { loadReadings(selectedId); loadHardwareStatus(); }, 5000);
+    return () => { if (hardwareTimerRef.current) clearInterval(hardwareTimerRef.current); };
+  }, [loadHardwareStatus, loadReadings, selectedId]);
 
   const emitReading = useCallback(async (forceBreach = false) => {
     try {
@@ -61,10 +76,25 @@ export function IoTSimulatorPage({ api, notifyToast }) {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [streaming, emitReading]);
 
+  const createDeviceToken = async () => {
+    if (!deviceBatch) return notifyToast('Choose a cold-storage batch first.', 'error');
+    try {
+      const result = await api('/next/iot/devices', { method: 'POST', body: JSON.stringify({ name: deviceName, batchId: deviceBatch }) });
+      setDeviceToken(result.token);
+      loadHardwareStatus();
+      notifyToast('Device created. Copy its token now; it is displayed only once.');
+    } catch (err) { notifyToast(err.message, 'error'); }
+  };
+  const revokeDevice = async id => {
+    try { await api(`/next/iot/devices/${id}`, { method: 'DELETE' }); loadHardwareStatus(); notifyToast('Device token revoked.'); }
+    catch (err) { notifyToast(err.message, 'error'); }
+  };
+
   const chartData = readings.map(r => ({
     time: new Date(r.recordedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
     temperature: r.temperature,
-    humidity: r.humidity
+    humidity: r.humidity,
+    soilMoisturePct: r.soilMoisturePct
   }));
 
   return (
@@ -72,14 +102,14 @@ export function IoTSimulatorPage({ api, notifyToast }) {
       <div className="pagehead">
         <div>
           <div className="eyebrow">HARDWARE BRIDGE · ESP32 / ESP8266 READY</div>
-          <h1>Live IoT Telemetry Simulator</h1>
-          <p>Stream simulated readings into MongoDB (`sensorreadings`) using the exact same pipeline your ESP8266/ESP32 hardware will use on Wednesday.</p>
+          <h1>Live IoT Hardware & Simulator</h1>
+          <p>Real device telemetry and simulator readings share this chart. Freshness, breaches, and sensor advisory status refresh automatically.</p>
         </div>
         <div className="actions">
           <button className={streaming ? 'btn dangerAction' : 'btn'} onClick={() => setStreaming(s => !s)}>
-            {streaming ? 'Stop Auto-Stream' : 'Start Auto-Stream (5s)'}
+            {streaming ? 'Stop Simulator Auto-Stream' : 'Start Simulator Auto-Stream (5s)'}
           </button>
-          <button className="btn outline" onClick={() => emitReading(false)}>Send Normal Reading</button>
+          <button className="btn outline" onClick={() => emitReading(false)}>Send Simulated Normal Reading</button>
           <button className="btn dangerAction" onClick={() => emitReading(true)}>Simulate Breach Spike (&gt;10°C)</button>
         </div>
       </div>
@@ -89,6 +119,36 @@ export function IoTSimulatorPage({ api, notifyToast }) {
           🚨 {lastBreach} — Alert logged in MongoDB &amp; broadcast via Socket.IO
         </div>
       )}
+
+      <div className="panel">
+        <h3>Hardware status</h3>
+        <div className="featuregrid">
+          {statusRows.map(row => <article className="feature" key={row.batch.id}>
+            <span className={`tag ${row.status === 'online' ? 'success' : 'warning'}`}>{row.status === 'online' ? 'Hardware online' : 'Hardware stale / no recent device reading'}</span>
+            <h3>{row.batch.produce} · {row.batch.batch}</h3>
+            <p>Hardware latest: {row.latestHardware ? `${row.latestHardware.temperature}°C · ${row.latestHardware.humidity}% humidity · ${new Date(row.latestHardware.recordedAt).toLocaleString()}` : 'No hardware reading yet'}</p>
+            <p>Most recent overall ({row.latest?.source || 'none'}): {row.latest ? `${row.latest.temperature}°C · ${row.latest.humidity}% humidity · ${new Date(row.latest.recordedAt).toLocaleString()}` : 'No readings'} · safe range {row.batch.minTemp}–{row.batch.maxTemp}°C · {row.latest?.breached || row.batch.breachActive ? 'BREACH' : 'within range'}</p>
+            {row.latest?.soilMoisturePct !== undefined && <p>Soil {row.latest.soilMoisturePct}% · rain {row.latest.rainDetected ? 'detected' : row.latest.rainDetected === false ? 'not detected' : 'n/a'} · light {row.latest.lightLux ?? 'n/a'} lux</p>}
+            {row.latest?.irrigationAdvice && <p>Irrigation guidance: {row.latest.irrigationAdvice}; hardware output remains manual.</p>}
+            {row.latest?.breached && <strong role="alert">Latest reading breached the configured range.</strong>}
+          </article>)}
+          {!statusRows.length && <p>Loading batch and hardware status…</p>}
+        </div>
+      </div>
+
+      <div className="panel">
+        <h3>Device token management</h3>
+        {['admin', 'officer'].includes(user?.role) ? <>
+          <p>Admin/officer only. Copy the token once into private firmware settings. Never commit it.</p>
+          <div className="formgrid">
+            <label>Device name<input value={deviceName} onChange={e => setDeviceName(e.target.value)} maxLength={80} /></label>
+            <label>Cold-storage batch<select value={deviceBatch} onChange={e => setDeviceBatch(e.target.value)}><option value="">Choose batch</option>{batches.map(b => <option value={b._id} key={b._id}>{b.produce} · {b.batch}</option>)}</select></label>
+            <button type="button" className="btn" onClick={createDeviceToken}>Create token</button>
+          </div>
+          {deviceToken && <div className="notice"><b>Copy once now:</b><p style={{ overflowWrap: 'anywhere' }}>{deviceToken}</p><button type="button" className="smallbtn" onClick={() => navigator.clipboard?.writeText(deviceToken).then(() => notifyToast('Token copied.')).catch(() => notifyToast('Select and copy token manually.', 'error'))}>Copy token</button><button type="button" className="smallbtn" onClick={() => setDeviceToken('')}>Hide token</button></div>}
+          {devices.map(device => <div className="notice" key={device._id}>{device.name} · {device.batch?.batch || 'batch'} · last seen {device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : 'never'} <button type="button" className="smallbtn dangerAction" onClick={() => revokeDevice(device._id)}>Revoke token</button></div>)}
+        </> : <div className="notice">Device token provisioning and revocation require an admin/officer account.</div>}
+      </div>
 
       <div className="panel">
         <div className="toolbar">
@@ -109,6 +169,7 @@ export function IoTSimulatorPage({ api, notifyToast }) {
               <Tooltip />
               <Line type="monotone" dataKey="temperature" stroke="#dc2626" strokeWidth={2.5} name="Temp (°C)" dot={{ r: 3 }} />
               <Line type="monotone" dataKey="humidity" stroke="#087443" strokeWidth={2} name="Humidity (%)" dot={false} />
+              <Line type="monotone" dataKey="soilMoisturePct" stroke="#2563eb" strokeWidth={2} name="Soil moisture (%)" dot={false} connectNulls={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -260,6 +321,16 @@ export function JudgeTourPage({ api, notifyToast }) {
       </div>
 
       <FieldMapDrawer api={api} notifyToast={notifyToast} />
+
+      <div className="panel">
+        <h3>Monday Presentation Script — Complete Software &amp; Wednesday Hardware Plan</h3>
+        <ol style={{ lineHeight: 1.9, fontSize: '13px', color: '#365844' }}>
+          <li><b>Problem (20s):</b> Farmers lose income from over/under-irrigation, post-harvest cold-chain spoilage, and middleman opacity.</li>
+          <li><b>Software Built Today (60s):</b> Full MERN + MongoDB + React.js + FastAPI ML + Android Capacitor platform covering 33 Telangana districts, 22-stage crop lifecycle, live auctions, Socket.IO deal rooms, GST/Waybill PDFs, QR farm-to-fork traceability, KYC/OTP, offline IndexedDB queue, 5 Indian languages, and Settings/2G Lite Mode.</li>
+          <li><b>Live Software Proof (45s):</b> Trigger a simulated breach in <code>/iot-simulator</code> (shows MongoDB save + Socket.IO toast + live bell alert + chart spike) and verify a QR lot in <code>/trace</code>.</li>
+          <li><b>Hardware Adding From Wednesday (30s):</b> ₹3,800 dual-node IoT prototype (<b>Node 1:</b> ESP32 soil moisture, DHT22, rain sensor, BH1750 light, OLED &amp; auto-irrigation pump; <b>Node 2:</b> ESP8266 cold-storage DHT22 + waterproof DS18B20 probe + buzzer) streaming straight into our already-live <code>POST /api/iot/readings</code> endpoint.</li>
+        </ol>
+      </div>
 
       <div className="panel">
         <h3>Business Model &amp; Sustainability (Judge Q&amp;A Cheat Sheet)</h3>

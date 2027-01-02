@@ -411,15 +411,47 @@ function useLoad(path) {
 
 function NotificationsBell() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState([
-    { id: 1, title: 'Order Update', text: 'Order #FP-1042 moved to Cold Storage Hub (Kodad).', time: '5 min ago', read: false },
-    { id: 2, title: 'Cold Storage Alert', text: 'Batch Tomato-B4 holding steady at 4°C in Chamber 2.', time: '1 hr ago', read: false },
-    { id: 3, title: 'Weather Advisory', text: 'Check Weather card on Dashboard for live irrigation advice.', time: '3 hrs ago', read: false }
-  ]);
-  const unread = items.filter(x => !x.read).length;
+  const [items, setItems] = useState([]);
+  const [readIds, setReadIds] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('fp_read_alerts') || '[]'); } catch { return []; }
+  });
+
+  const loadAlerts = useCallback(() => {
+    const token = sessionStorage.getItem('fp_token');
+    if (!token) return;
+    api('/alerts/sms').then(rows => {
+      if (Array.isArray(rows)) {
+        setItems(rows.slice(0, 10).map(r => ({
+          id: r._id,
+          title: r.eventType === 'cold_storage_breach' ? 'Cold Storage Breach' : (r.order ? `Order #${r.order}` : 'FarmPulse Alert'),
+          text: r.message || r.status,
+          time: r.createdAt ? new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent'
+        })));
+      }
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadAlerts();
+    const onLive = e => {
+      const ev = e.detail;
+      if (!ev) return;
+      setItems(prev => [{ id: `live-${Date.now()}`, title: ev.title, text: ev.text, time: 'Just now' }, ...prev.slice(0, 9)]);
+    };
+    window.addEventListener('fp-live-alert', onLive);
+    return () => window.removeEventListener('fp-live-alert', onLive);
+  }, [loadAlerts]);
+
+  const markAllRead = () => {
+    const next = [...new Set([...readIds, ...items.map(i => i.id)])];
+    setReadIds(next);
+    localStorage.setItem('fp_read_alerts', JSON.stringify(next));
+  };
+
+  const unread = items.filter(x => !readIds.includes(x.id)).length;
   return (
     <div style={{ position: 'relative' }}>
-      <button className="iconbtn" onClick={() => setOpen(!open)} title="Notifications" style={{ position: 'relative' }}>
+      <button className="iconbtn" onClick={() => { setOpen(!open); if (!open) loadAlerts(); }} title="Notifications" style={{ position: 'relative' }}>
         <Bell size={17} />
         {unread > 0 && (
           <span style={{ position: 'absolute', top: '-4px', right: '-4px', background: '#dc2626', color: '#fff', fontSize: '10px', fontWeight: 700, borderRadius: '999px', padding: '1px 5px' }}>
@@ -430,15 +462,18 @@ function NotificationsBell() {
       {open && (
         <div style={{ position: 'absolute', right: 0, top: '42px', width: '300px', background: '#fff', border: '1px solid #e5e7eb', borderRadius: '12px', boxShadow: '0 12px 30px rgba(0,0,0,0.12)', padding: '12px', zIndex: 50 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <b>Notifications</b>
-            <button className="smallbtn" onClick={() => setItems(x => x.map(i => ({ ...i, read: true })))}>Mark all read</button>
+            <b>Live Alerts ({items.length})</b>
+            <button className="smallbtn" onClick={markAllRead}>Mark all read</button>
           </div>
-          {items.map(n => (
-            <div key={n.id} style={{ padding: '8px', borderRadius: '8px', marginBottom: '6px', background: n.read ? '#f9fafb' : '#e6f5ed' }}>
-              <b style={{ fontSize: '12px' }}>{n.title}</b> <small style={{ opacity: 0.7 }}>· {n.time}</small>
-              <div style={{ fontSize: '12px', marginTop: '2px' }}>{n.text}</div>
-            </div>
-          ))}
+          {items.length ? items.map(n => {
+            const isRead = readIds.includes(n.id);
+            return (
+              <div key={n.id} style={{ padding: '8px', borderRadius: '8px', marginBottom: '6px', background: isRead ? '#f9fafb' : '#e6f5ed' }}>
+                <b style={{ fontSize: '12px' }}>{n.title}</b> <small style={{ opacity: 0.7 }}>· {n.time}</small>
+                <div style={{ fontSize: '12px', marginTop: '2px' }}>{n.text}</div>
+              </div>
+            );
+          }) : <div style={{ fontSize: '12px', color: '#6b7280', padding: '8px 0' }}>No alerts yet. Trigger a sensor breach in Live IoT Simulator to see it appear live!</div>}
         </div>
       )}
     </div>
@@ -448,29 +483,6 @@ function NotificationsBell() {
 function WeatherBanner({ defaultDistrict = 'Hyderabad' }) {
   const [district, setDistrict] = useState(defaultDistrict);
   const [w, setW] = useState(null);
-  useEffect(() => {
-    if (localStorage.getItem('fp_lite_mode') === '1') document.body.classList.add('lite-mode');
-    if (localStorage.getItem('fp_theme') === 'dark') document.body.classList.add('high-contrast-theme');
-  }, []);
-
-  useEffect(() => {
-    if (!user) return undefined;
-    const token = sessionStorage.getItem('fp_token');
-    if (!token) return undefined;
-    const socket = io(API_ORIGIN || window.location.origin, { auth: { token }, transports: ['websocket', 'polling'] });
-    socket.on('coldstorage:reading', ev => {
-      if (ev?.breached) {
-        notifyToast(`🚨 Cold-storage breach: ${ev.batchCode} at ${ev.temperature}°C`, 'error');
-      }
-    });
-    socket.on('auction:bid', ev => {
-      if (ev?.auctionId) {
-        notifyToast(`New bid: ₹${ev.currentHighBid}/kg by ${ev.bidderName || 'Buyer'}`, 'info');
-      }
-    });
-    return () => socket.disconnect();
-  }, [user]);
-
   useEffect(() => {
     let live = true;
     api('/weather?district=' + encodeURIComponent(district))
@@ -523,6 +535,33 @@ function App() {
   const [publicConfig, setPublicConfig] = useState(null);
   const [authMode, setAuthMode] = useState(() => loc.pathname === '/register' ? 'register' : loc.pathname === '/forgot-password' ? 'forgot' : loc.pathname === '/reset-password' ? 'reset' : 'login');
   const t = { ...(langs[lang] || langs.English), ...(translations[lang] || translations.English) };
+
+  useEffect(() => {
+    if (localStorage.getItem('fp_lite_mode') === '1') document.body.classList.add('lite-mode');
+    if (localStorage.getItem('fp_theme') === 'dark') document.body.classList.add('high-contrast-theme');
+  }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const token = sessionStorage.getItem('fp_token');
+    if (!token) return undefined;
+    const socket = io(API_ORIGIN || window.location.origin, { auth: { token }, transports: ['websocket', 'polling'] });
+    socket.on('coldstorage:reading', ev => {
+      if (ev?.breached) {
+        const text = `Cold-storage breach: ${ev.batchCode} hit ${ev.temperature}°C`;
+        notifyToast(`🚨 ${text}`, 'error');
+        window.dispatchEvent(new CustomEvent('fp-live-alert', { detail: { title: 'Cold Storage Breach', text } }));
+      }
+    });
+    socket.on('auction:bid', ev => {
+      if (ev?.auctionId) {
+        const text = `New bid: ₹${ev.currentHighBid}/kg by ${ev.bidderName || 'Buyer'}`;
+        notifyToast(text, 'info');
+        window.dispatchEvent(new CustomEvent('fp-live-alert', { detail: { title: 'Live Auction Bid', text } }));
+      }
+    });
+    return () => socket.disconnect();
+  }, [user]);
 
   useEffect(() => {
     if (!CapacitorApp?.addListener) return undefined;
@@ -841,7 +880,7 @@ function RoutesView({ user, login, logout, setAuthMode, lang, setLang, t, demoMo
     case '/services': return <ServicesHubPage api={api} notifyToast={notifyToast} />;
     case '/admin-analytics': return <AdminAnalyticsProPage user={user} api={api} notifyToast={notifyToast} />;
     case '/judge-tour': return <JudgeTourPage api={api} notifyToast={notifyToast} />;
-    case '/iot-simulator': return <IoTSimulatorPage api={api} notifyToast={notifyToast} />;
+    case '/iot-simulator': return <IoTSimulatorPage api={api} notifyToast={notifyToast} user={user} />;
     case '/settings': return <SettingsPage lang={lang} setLang={setLang} langs={langs} user={user} notifyToast={notifyToast} api={api} />;
     case '/forgot-password': return <AuthPage mode="forgot" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
     case '/reset-password': return <AuthPage mode="reset" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
@@ -909,12 +948,13 @@ function HomePage({ t }) {
           <h1>{t.welcome}.<br /><em>Better farming starts here.</em></h1>
           <p>Manage your farm, understand your soil, explore crop guidance and connect directly with buyers — all in one place.</p>
           <div className="actions">
-            <Link className="btn" to="/dashboard">Open dashboard</Link>
-            <Link className="btn outline" to="/marketplace">Explore marketplace</Link>
+            <Link className="btn" to="/judge-tour">Start 90s Judge Tour →</Link>
+            <Link className="btn outline" to="/iot-simulator">Live IoT Simulator</Link>
+            <Link className="btn outline" to="/dashboard">Open Dashboard</Link>
           </div>
           <div className="heroStats">
-            <span><b>6</b> User roles</span>
-            <span><b>48</b> App views &amp; stages</span>
+            <span><b>30%</b> Est. water saved</span>
+            <span><b>&lt;1 min</b> Breach alerts</span>
             <span><b>33</b> Telangana districts</span>
           </div>
         </div>

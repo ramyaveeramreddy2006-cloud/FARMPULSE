@@ -22,6 +22,7 @@ client/android/keystore.properties
 server/uploads/*
 !server/uploads/.gitkeep
 server/backups/
+firmware/**/secrets.h
 
 # Dataset archives are curated at the WDMS repository root
 /data/datasets/*.zip

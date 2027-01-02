@@ -17,7 +17,7 @@ import {
   User, Farm, Soil, Crop, Expense, Sale, Listing, Order, Advisory,
   MarketPrice, Upload, LifecycleRecord, ColdStorageBatch, Shipment,
   SmsAlert, ChatMessage, AuditEvent, PaymentTransaction, Invoice, Offer, Review,
-  PriceAlert, SensorReading, DeviceToken, OtpChallenge, DealRoom
+  PriceAlert, SensorReading, DeviceToken, OtpChallenge, DealRoom, IoTDevice
 } from './models.js';
 import { getPaymentsConfig, computeSplit, createRazorpayOrder, createStripeCheckoutSession, verifyRazorpayPaymentSignature, verifyRazorpayWebhookSignature, verifyStripeWebhookSignature, refundRazorpayPayment, refundStripePayment } from './services/payments.js';
 import { dispatchNotification, getNotificationsConfig } from './services/notifications.js';
@@ -1260,22 +1260,7 @@ app.get('/api/cold-storage/:id/readings', auth, asyncHandler(async (req, res) =>
   if (!await ColdStorageBatch.exists(q)) return res.sendStatus(404);
   res.json(await SensorReading.find({ batch: req.params.id }).sort({ recordedAt: -1 }).limit(500));
 }));
-app.post('/api/iot/readings', asyncHandler(async (req, res) => {
-  const expected = process.env.IOT_INGEST_TOKEN;
-  if (!expected || req.get('authorization') !== `Bearer ${expected}`) return res.sendStatus(401);
-  const { batchId, temperature, humidity, source = 'iot' } = req.body || {};
-  if (!isValidId(batchId) || !Number.isFinite(Number(temperature)) || !Number.isFinite(Number(humidity))) return res.status(400).json({ message: 'Valid batch, temperature and humidity are required.' });
-  const batch = await ColdStorageBatch.findById(batchId);
-  if (!batch) return res.sendStatus(404);
-  const breached = Number(temperature) < Number(batch.minTemp ?? 1) || Number(temperature) > Number(batch.maxTemp ?? 8);
-  const reading = await SensorReading.create({ batch: batch._id, batchCode: batch.batch, chamber: batch.chamber, temperature: Number(temperature), humidity: Number(humidity), breached, source: String(source).slice(0, 40) });
-  batch.temperature = reading.temperature; batch.lastHumidity = reading.humidity; batch.lastReadingAt = reading.recordedAt; batch.breachActive = breached; await batch.save();
-  if (breached) {
-    const owner = await User.findById(batch.owner).select('phone');
-    await dispatchNotification({ owner: batch.owner, phone: owner?.phone || '', channels: 'sms, whatsapp, push', eventType: 'cold_storage_breach', title: 'Cold storage temperature breach', message: `${batch.produce} batch ${batch.batch} is at ${reading.temperature}°C; allowed range is ${batch.minTemp}–${batch.maxTemp}°C.` });
-  }
-  res.status(201).json({ reading, breached });
-}));
+app.post('/api/iot/readings', (req, res) => res.status(410).json({ message: 'Shared-token ingestion was retired. Create a device token and POST to /api/next/iot/ingest.' }));
 
 app.get('/api/transportation', auth, asyncHandler(async (req, res) => {
   res.json(await Shipment.find({}).select('-driver').populate('owner', 'role').sort({ createdAt: -1 }).limit(500));

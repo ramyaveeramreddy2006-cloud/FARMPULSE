@@ -135,3 +135,13 @@ export const DisputeTicket = mongoose.model('DisputeTicket', schema({
   status: { type: String, enum: ['open', 'investigating', 'resolved', 'dismissed'], default: 'open' },
   resolutionNote: { type: String, default: '' }
 }));
+
+export const HardwareDevice = mongoose.model('HardwareDevice', schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  deviceName: { type: String, required: true },
+  nodeType: { type: String, enum: ['esp32-field', 'esp8266-cold-storage'], default: 'esp8266-cold-storage' },
+  batchId: { type: String, default: '' },
+  location: { type: String, default: '' },
+  lastSeenAt: Date,
+  status: { type: String, enum: ['awaiting-hardware', 'online', 'offline'], default: 'awaiting-hardware' }
+}));

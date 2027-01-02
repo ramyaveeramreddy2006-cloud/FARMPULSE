@@ -12,6 +12,8 @@ $review = docker compose -f docker-compose.yml -f docker-compose.review.yml conf
 if ($review.services.api.environment.DEMO_MODE -ne 'true') { throw 'Review overlay must explicitly enable DEMO_MODE.' }
 if ($review.services.api.ports -notmatch '127\.0\.0\.1') { throw 'Review API must bind to loopback only.' }
 if ($review.services.web.ports -notmatch '127\.0\.0\.1') { throw 'Review web must bind to loopback only.' }
+if ($review.services.api.environment.IOT_STALE_AFTER_MS -ne '120000') { throw 'Review IoT freshness threshold must be explicit.' }
+if ($review.services.api.environment.IOT_SOIL_DRY_THRESHOLD -ne '35') { throw 'Review soil advisory threshold must be explicit.' }
 
 # Test production profile using harmless values only; do not start it.
 $auditEnvFile = Join-Path $env:TEMP ('farmpulse-release-audit-' + [guid]::NewGuid().ToString('N') + '.env')

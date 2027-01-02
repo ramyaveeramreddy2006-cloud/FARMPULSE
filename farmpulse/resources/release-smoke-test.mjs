@@ -34,7 +34,10 @@ assert.equal(health.data.demoMode, true, 'isolated Compose review mode');
 assert.equal(health.data.emailRecovery, 'demo-only', 'demo recovery is explicitly identified');
 assert.equal(health.data.productionReadiness, 'isolated-review-only', 'review environment is not marked production ready');
 console.log('PASS health: database, review mode, and ML API connected');
+assert.equal((await request('/api/iot/readings', { method: 'POST', body: { temperature: 4, humidity: 65 } })).status, 410, 'legacy shared-token route is closed');
+assert.equal((await request('/api/next/iot/status')).status, 401, 'IoT status requires a session');
 
+assert.equal((await request('/api/next/iot/status')).status, 401, 'hardware status requires a user session');
 for (const path of ['/api/dashboard', '/api/farms', '/api/cold-storage', '/api/transportation', '/api/chat', '/api/advanced/status']) {
   const anonymous = await request(path);
   assert.equal(anonymous.status, 401, `anonymous access denied for ${path}`);
@@ -75,7 +78,7 @@ console.log(`PASS dashboard metrics: ${farmerDashboard.data.farms} farm / ${farm
 const coldDashboardBatches = await request('/api/cold-storage', { token });
 assert.equal(coldDashboardBatches.status, 200, 'authenticated shared cold-storage list');
 assert.ok(coldDashboardBatches.data.every(batch => batch.quantity > 0 && Number.isFinite(batch.temperature)), 'cold-storage quantities and temperatures');
-assert.ok(coldDashboardBatches.data.some(batch => batch.batch === 'TOM-B4' && batch.quantity === 1200 && batch.temperature === 4 && batch.chamber === 'Chamber 2'), 'tomato storage values visible to farmer');
+assert.ok(coldDashboardBatches.data.some(batch => batch.batch === 'TOM-B4' && batch.quantity === 1200 && batch.chamber === 'Chamber 2' && batch.minTemp === 1 && batch.maxTemp === 8), 'tomato storage identity, quantity, chamber, and safe range visible to farmer');
 const coldLogin = await request('/api/demo/login', { method: 'POST', body: { role: 'cold_storage' } });
 assert.equal(coldLogin.status, 200, 'cold-storage demo role sign-in');
 const coldStorageDashboard = await request('/api/dashboard', { token: coldLogin.data.token });

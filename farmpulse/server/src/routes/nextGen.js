@@ -6,11 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   User, Farm, Soil, Crop, Expense, Sale, Listing, Order, Advisory,
-  MarketPrice, PaymentTransaction, ColdStorageBatch, SensorReading, SmsAlert
+  MarketPrice, PaymentTransaction, ColdStorageBatch, SensorReading, SmsAlert, IoTDevice
 } from '../models.js';
+import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import {
   FieldPolygon, Auction, QualityGrade, TraceabilityLot,
-  ReturnTruck, EquipmentRental, LabourJob, FpoOrganization, DisputeTicket
+  ReturnTruck, EquipmentRental, LabourJob, FpoOrganization, DisputeTicket, HardwareDevice
 } from '../models/nextGen.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -600,6 +601,110 @@ export function createNextGenRouter({ auth, roles, io, companyName = 'FarmPulse'
   }));
 
   // ---- 17. Live IoT Telemetry Simulator (bridges software demo -> real ESP32/ESP8266) ----
+  const iotFreshnessMs = Math.max(30_000, Number(process.env.IOT_STALE_AFTER_MS) || 120_000);
+  const hashDeviceToken = token => createHash('sha256').update(token).digest('hex');
+  function iotRateLimit(req, res, next) {
+    const now = Date.now();
+    const key = req.iotDevice._id.toString();
+    if (iotAttempts.size > 5000) {
+      for (const [deviceId, times] of iotAttempts) {
+        const recent = times.filter(at => now - at < 60_000);
+        if (recent.length) iotAttempts.set(deviceId, recent); else iotAttempts.delete(deviceId);
+      }
+    }
+    const attempts = (iotAttempts.get(key) || []).filter(at => now - at < 60_000);
+    if (attempts.length >= 60) return res.status(429).json({ message: 'Device telemetry rate limit exceeded; retry shortly.' });
+    attempts.push(now);
+    iotAttempts.set(key, attempts);
+    next();
+  }
+  const iotAttempts = new Map();
+  async function authenticateIoT(req, res, next) {
+    try {
+      const supplied = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      if (supplied.length < 32 || supplied.length > 256) return res.sendStatus(401);
+      const tokenHash = hashDeviceToken(supplied);
+      const device = await IoTDevice.findOne({ tokenHash, active: true }).select('+tokenHash');
+      if (!device) return res.sendStatus(401);
+      const expected = Buffer.from(device.tokenHash, 'hex');
+      const actual = Buffer.from(tokenHash, 'hex');
+      if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return res.sendStatus(401);
+      req.iotDevice = device;
+      req.iotToken = supplied;
+      next();
+    } catch (error) { next(error); }
+  }
+
+  router.post('/iot/devices', auth, roles('admin', 'officer'), asyncHandler(async (req, res) => {
+    const { name, batchId } = req.body || {};
+    const cleanName = String(name || '').trim().slice(0, 80);
+    if (!cleanName || !isValidId(batchId)) return res.status(400).json({ message: 'Provide a device name and a valid cold-storage batch ID.' });
+    const batch = await ColdStorageBatch.findById(batchId);
+    if (!batch) return res.status(404).json({ message: 'Cold-storage batch not found.' });
+    const token = randomBytes(32).toString('hex');
+    const device = await IoTDevice.create({ name: cleanName, owner: req.user.id, batch: batch._id, tokenHash: hashDeviceToken(token) });
+    res.status(201).json({ device: { id: device._id, name: device.name, batchId: device.batch, active: device.active, createdAt: device.createdAt }, token, warning: 'Copy this token now; it is shown once. Store it only in private device configuration.' });
+  }));
+
+  router.get('/iot/devices', auth, roles('admin', 'officer'), asyncHandler(async (req, res) => {
+    const devices = await IoTDevice.find({ active: true }).select('name owner batch active lastSeenAt createdAt').populate('batch', 'batch produce chamber').sort({ createdAt: -1 }).lean();
+    res.json(devices);
+  }));
+
+  router.delete('/iot/devices/:id', auth, roles('admin', 'officer'), asyncHandler(async (req, res) => {
+    if (!isValidId(req.params.id)) return res.status(400).json({ message: 'Invalid device ID.' });
+    const device = await IoTDevice.findByIdAndUpdate(req.params.id, { active: false }, { new: true });
+    if (!device) return res.sendStatus(404);
+    res.json({ revoked: true, deviceId: device._id });
+  }));
+
+  router.post('/iot/ingest', authenticateIoT, iotRateLimit, asyncHandler(async (req, res) => {
+    const { temperature, humidity, soilMoisturePct, rainDetected, lightLux } = req.body || {};
+    const values = { temperature: Number(temperature), humidity: Number(humidity) };
+    if (!Number.isFinite(values.temperature) || values.temperature < -40 || values.temperature > 85) return res.status(400).json({ message: 'Temperature must be within -40 to 85 °C.' });
+    if (!Number.isFinite(values.humidity) || values.humidity < 0 || values.humidity > 100) return res.status(400).json({ message: 'Humidity must be within 0 to 100 percent.' });
+    if (soilMoisturePct !== undefined && (!Number.isFinite(Number(soilMoisturePct)) || Number(soilMoisturePct) < 0 || Number(soilMoisturePct) > 100)) return res.status(400).json({ message: 'Soil moisture must be within 0 to 100 percent.' });
+    if (rainDetected !== undefined && typeof rainDetected !== 'boolean') return res.status(400).json({ message: 'rainDetected must be a boolean.' });
+    if (lightLux !== undefined && (!Number.isFinite(Number(lightLux)) || Number(lightLux) < 0 || Number(lightLux) > 200000)) return res.status(400).json({ message: 'Light must be within 0 to 200000 lux.' });
+    const batch = await ColdStorageBatch.findById(req.iotDevice.batch);
+    if (!batch) return res.status(404).json({ message: 'Device batch no longer exists.' });
+    const breached = values.temperature < Number(batch.minTemp ?? 1) || values.temperature > Number(batch.maxTemp ?? 8);
+    const advice = soilMoisturePct === undefined ? 'not-applicable' : rainDetected ? 'rain-lock' : Number(soilMoisturePct) < Number(process.env.IOT_SOIL_DRY_THRESHOLD || 35) ? 'irrigation-review' : 'soil-moisture-ok';
+    const reading = await SensorReading.create({
+      batch: batch._id, device: req.iotDevice._id, batchCode: batch.batch, chamber: batch.chamber,
+      temperature: values.temperature, humidity: values.humidity,
+      ...(soilMoisturePct !== undefined ? { soilMoisturePct: Number(soilMoisturePct) } : {}),
+      ...(rainDetected !== undefined ? { rainDetected } : {}),
+      ...(lightLux !== undefined ? { lightLux: Number(lightLux) } : {}),
+      irrigationAdvice: advice, breached, source: 'hardware'
+    });
+    batch.temperature = reading.temperature; batch.lastHumidity = reading.humidity; batch.lastReadingAt = reading.recordedAt; batch.breachActive = breached;
+    await batch.save();
+    req.iotDevice.lastSeenAt = reading.recordedAt;
+    req.iotDevice.lastIp = String(req.ip || '').slice(0, 64);
+    await req.iotDevice.save();
+    io?.emit('coldstorage:reading', { batchId: String(batch._id), batchCode: batch.batch, temperature: reading.temperature, humidity: reading.humidity, soilMoisturePct: reading.soilMoisturePct, rainDetected: reading.rainDetected, lightLux: reading.lightLux, irrigationAdvice: advice, breached, source: 'hardware', at: reading.recordedAt });
+    if (breached) {
+      const owner = await User.findById(batch.owner).select('phone');
+      await dispatchNotification({ owner: batch.owner, phone: owner?.phone || '', channels: 'sms, whatsapp, push', eventType: 'cold_storage_breach', title: 'Cold storage temperature breach', message: `Hardware reading: ${batch.produce} batch ${batch.batch} is at ${reading.temperature}°C; allowed range is ${batch.minTemp}–${batch.maxTemp}°C.` });
+    }
+    res.status(201).json({ reading, breached, irrigationAdvice: advice, device: { id: req.iotDevice._id, name: req.iotDevice.name }, batch: { id: batch._id, batch: batch.batch, minTemp: batch.minTemp, maxTemp: batch.maxTemp } });
+  }));
+
+  router.get('/iot/status', auth, asyncHandler(async (req, res) => {
+    const batches = await ColdStorageBatch.find(req.user.role === 'admin' ? {} : { owner: req.user.id }).select('batch produce chamber minTemp maxTemp temperature lastHumidity lastReadingAt breachActive').lean();
+    const rows = await Promise.all(batches.map(async batch => {
+      const latest = await SensorReading.findOne({ batch: batch._id }).sort({ recordedAt: -1 }).lean();
+      const latestHardware = await SensorReading.findOne({ batch: batch._id, source: 'hardware' }).sort({ recordedAt: -1 }).lean();
+      const devices = await IoTDevice.find({ batch: batch._id, active: true }).select('name lastSeenAt').lean();
+      const hardwareAt = latestHardware?.recordedAt ? new Date(latestHardware.recordedAt) : null;
+      const hardwareAgeMs = hardwareAt ? Date.now() - hardwareAt.getTime() : null;
+      const latestView = value => value ? { temperature: value.temperature, humidity: value.humidity, soilMoisturePct: value.soilMoisturePct, rainDetected: value.rainDetected, lightLux: value.lightLux, irrigationAdvice: value.irrigationAdvice, source: value.source, recordedAt: value.recordedAt, breached: value.breached } : null;
+      return { batch: { id: batch._id, batch: batch.batch, produce: batch.produce, chamber: batch.chamber, minTemp: batch.minTemp, maxTemp: batch.maxTemp, temperature: batch.temperature, humidity: batch.lastHumidity, breachActive: batch.breachActive }, latest: latestView(latest), latestHardware: latestView(latestHardware), devices, hardwareAgeMs, staleAfterMs: iotFreshnessMs, status: !hardwareAt || hardwareAgeMs > iotFreshnessMs ? 'stale' : 'online' };
+    }));
+    res.json(rows);
+  }));
+
   router.post('/iot/simulate', auth, asyncHandler(async (req, res) => {
     const { batchId, forceBreach = false } = req.body || {};
     let batch = null;
@@ -627,7 +732,7 @@ export function createNextGenRouter({ auth, roles, io, companyName = 'FarmPulse'
       temperature: temp,
       humidity,
       breached,
-      source: 'hackathon-simulator'
+      source: 'simulator'
     });
     batch.temperature = temp;
     batch.lastHumidity = humidity;
@@ -688,6 +793,33 @@ export function createNextGenRouter({ auth, roles, io, companyName = 'FarmPulse'
       scaleUnitCostInr: 1450,
       districtsCovered: 33
     });
+  }));
+
+  // ---- 19. Hardware Device Registry (for Wednesday's ESP32 / ESP8266 hookup) ----
+  router.get('/devices', auth, asyncHandler(async (req, res) => {
+    const q = req.user.role === 'admin' ? {} : { owner: req.user.id };
+    res.json(await HardwareDevice.find(q).sort({ createdAt: -1 }).limit(50));
+  }));
+
+  router.post('/devices', auth, asyncHandler(async (req, res) => {
+    const { deviceName, nodeType = 'esp8266-cold-storage', batchId = '', location = '' } = req.body || {};
+    if (!String(deviceName || '').trim()) return res.status(400).json({ message: 'Device name is required.' });
+    const doc = await HardwareDevice.create({
+      owner: req.user.id,
+      deviceName: String(deviceName).trim().slice(0, 80),
+      nodeType: nodeType === 'esp32-field' ? 'esp32-field' : 'esp8266-cold-storage',
+      batchId: String(batchId || '').slice(0, 60),
+      location: String(location || '').slice(0, 100),
+      status: 'awaiting-hardware'
+    });
+    res.status(201).json(doc);
+  }));
+
+  router.delete('/devices/:id', auth, asyncHandler(async (req, res) => {
+    if (!isValidId(req.params.id)) return res.status(400).json({ message: 'Invalid ID' });
+    const q = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, owner: req.user.id };
+    await HardwareDevice.findOneAndDelete(q);
+    res.json({ ok: true });
   }));
 
   return router;

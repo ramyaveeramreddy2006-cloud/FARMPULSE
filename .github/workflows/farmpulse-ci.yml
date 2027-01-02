@@ -1,0 +1,28 @@
+name: FarmPulse CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install server deps
+        run: npm --prefix farmpulse/server ci --no-audit --no-fund
+      - name: Install client deps
+        run: npm --prefix farmpulse/client ci --no-audit --no-fund
+      - name: Check backend syntax
+        run: |
+          node --check farmpulse/server/src/index.js
+          node --check farmpulse/server/src/models.js
+          node --check farmpulse/server/src/models/nextGen.js
+          node --check farmpulse/server/src/routes/nextGen.js
+      - name: Build React frontend
+        run: npm --prefix farmpulse/client run build

@@ -8,6 +8,7 @@
 **/*.py[cod]
 **/.env
 **/.env.*
+secrets/
 **/*.zip
 client/android
 server/uploads/*

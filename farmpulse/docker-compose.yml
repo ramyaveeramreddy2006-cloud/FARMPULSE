@@ -17,42 +17,29 @@ services:
       dockerfile: Dockerfile
       target: api-runtime
     restart: unless-stopped
+    env_file:
+      - path: ${BASE_ENV_FILE:-${PRODUCTION_ENV_FILE:-.env}}
+        required: ${REQUIRE_BASE_ENV_FILE:-false}
     environment:
       PORT: "5001"
       MONGODB_URI: mongodb://mongo:27017/farmpulse
-      CLIENT_ORIGIN: http://localhost:3002
-      DEMO_MODE: "true"
-      NODE_ENV: production
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in farmpulse/.env; do not use a published secret}
+      FORCE_HTTPS: ${FORCE_HTTPS:-false}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:3002}
+      NODE_ENV: ${NODE_ENV:-development}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:-http://localhost:3002}
       ML_API_URL: http://ml:8000
     ports:
-      - "127.0.0.1:5101:5001"
+      - "${API_PORT_BIND:-127.0.0.1:5101:5001}"
     depends_on:
       mongo:
         condition: service_healthy
-      seed:
-        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/api/health').then(async r=>{const j=await r.json();if(!r.ok||j.database!=='connected')process.exit(1)}).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/api/health').then(async r=>{const j=await r.json();if(!r.ok||j.database!=='connected'||j.mlApi!=='connected')process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 20s
-
-  seed:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: api-runtime
-    command: ["node", "src/seed.js"]
-    restart: "no"
-    environment:
-      NODE_ENV: production
-      DEMO_MODE: "true"
-      MONGODB_URI: mongodb://mongo:27017/farmpulse
-    depends_on:
-      mongo:
-        condition: service_healthy
 
   ml:
     build:
@@ -74,7 +61,7 @@ services:
       target: web-runtime
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3002:8080"
+      - "${WEB_PORT_BIND:-127.0.0.1:3002:8080}"
     depends_on:
       api:
         condition: service_healthy

@@ -1,0 +1,50 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS to your company-owned domain}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL to the monitored certificate contact}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_started
+      api:
+        condition: service_healthy
+      ml:
+        condition: service_healthy
+
+  api:
+    env_file:
+      - path: ${PRODUCTION_ENV_FILE:?Set PRODUCTION_ENV_FILE to a private env file outside Git}
+        required: true
+    ports: !reset []
+    expose:
+      - "5001"
+    environment:
+      NODE_ENV: production
+      DEMO_MODE: "false"
+      FORCE_HTTPS: "true"
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS to your company-owned domain}
+      CLIENT_ORIGIN: https://${SITE_ADDRESS:?Set SITE_ADDRESS to your company-owned domain}
+      PUBLIC_FRONTEND_URL: https://${SITE_ADDRESS:?Set SITE_ADDRESS to your company-owned domain}
+      PASSWORD_RESET_URL: https://${SITE_ADDRESS:?Set SITE_ADDRESS to your company-owned domain}
+      ML_API_URL: http://ml:8000
+      BASE_ENV_FILE: ${PRODUCTION_ENV_FILE:?Set PRODUCTION_ENV_FILE to a private env file outside Git}
+      REQUIRE_BASE_ENV_FILE: "true"
+
+  web:
+    ports: !reset []
+    expose:
+      - "8080"
+
+volumes:
+  caddy_data:
+  caddy_config:

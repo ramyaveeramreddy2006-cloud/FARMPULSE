@@ -1,0 +1,34 @@
+services:
+  api:
+    environment:
+      BASE_ENV_FILE: ${BASE_ENV_FILE:-.env}
+      REQUIRE_BASE_ENV_FILE: "false"
+      NODE_ENV: ${NODE_ENV:-development}
+      FORCE_HTTPS: "false"
+      DEMO_MODE: "true"
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:3002}
+      PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:-http://localhost:3002}
+      PUBLIC_FRONTEND_URL: ${PUBLIC_FRONTEND_URL:-http://localhost:3002}
+      DEMO_RESET_TOKEN: ${DEMO_RESET_TOKEN:-true}
+      SMTP_HOST: ""
+      SMTP_FROM: ""
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+  seed:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api-runtime
+    command: ["node", "src/seed.js"]
+    restart: "no"
+    environment:
+      NODE_ENV: development
+      DEMO_MODE: "true"
+      MONGODB_URI: mongodb://mongo:27017/farmpulse
+    depends_on:
+      mongo:
+        condition: service_healthy

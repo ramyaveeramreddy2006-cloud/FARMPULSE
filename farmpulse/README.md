@@ -1,34 +1,63 @@
 # FARMPULSE — Smart Agriculture Management Platform
 
-Full-stack MERN + FastAPI ML platform located inside `C:\WDMS\farmpulse`.
+Full-stack MERN + FastAPI ML + Capacitor Android platform located inside `C:\WDMS\farmpulse`.
 
-## Isolated Docker review (Windows PowerShell)
-Run from `C:\WDMS\farmpulse`. The stack creates an ignored local JWT secret, MongoDB volume, seeded demo users, web, API, and sample crop-model service. Web and API bind only to loopback; demo credentials are evaluation-only. Never expose this demo stack or add real users, private farm records, or real data to it.
+## Quick Start (Windows PowerShell)
+Run from `C:\WDMS\farmpulse`:
 
+### 1. Local Review Mode (Demo accounts enabled — loopback only)
 ```powershell
-Set-Location C:\WDMS\farmpulse
-if (-not (Test-Path .env)) {
-  $bytes = New-Object byte[] 48
-  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-  $rng.GetBytes($bytes)
-  $secret = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
-  [IO.File]::WriteAllText((Join-Path (Get-Location) '.env'), "JWT_SECRET=$secret`r`n")
-  [Array]::Clear($bytes, 0, $bytes.Length)
-  $rng.Dispose()
-}
-docker compose up --pull always -d
-Invoke-WebRequest http://localhost:3002/api/health
+$env:DEMO_MODE="true"
+$env:DEMO_RESET_TOKEN="true"
+npm run seed
+npm run dev:all
 ```
 
-Open **http://localhost:3002** or **http://localhost:3002/review**. Privacy draft: **http://localhost:3002/privacy.html**. Delete-account page: **http://localhost:3002/delete-account.html**. API health: **http://localhost:3002/api/health**. Stop this project only with `docker compose down` from this folder; keep its MongoDB data volume by not adding `-v`.
+### 2. Production-Safe Local Mode (Demo login & seeding disabled)
+```powershell
+npm run dev:all
+```
 
-## Company review demo accounts
-The local, loopback-only Docker review stack creates seeded role accounts in its isolated MongoDB volume. Select **Review as** a role on the company review screen; do not share demo passwords or enter real farm, customer, or payment information. Never expose the demo-mode stack to the public internet; create private reviewer access for company evaluation.
+### 3. Provision a Private Admin / Staff Account
+```powershell
+$env:NEW_USER_NAME="Ops Admin"
+$env:NEW_USER_EMAIL="ops@company.com"
+$env:NEW_USER_PASSWORD="Use-A-Strong-16+-Char-Password!"
+$env:NEW_USER_ROLE="admin"
+npm run user:create
+```
 
-## Key Fixes & New Features
-- Unified ports: Backend `5001`, Frontend `5173`, ML API `8000`.
-- Auto MongoDB fallback: tries `MONGODB_URI` (Atlas) first, automatically falls back to local `mongodb://127.0.0.1:27017/farmpulse` if Atlas IP is unreachable.
-- Fixed UTF-8 encoding/mojibake and multilingual voice assistant (`English`, `Telugu`, `Hindi`, `Kannada`, `Tamil`).
-- Fixed FastAPI ML path (`ml/api.py`) + CORS, and integrated ML RandomForest predictions into `/api/suggest`.
-- Added live Weather & Irrigation Advisory (`/api/weather` via Open-Meteo with offline fallback).
-- Added one-click Demo Role Login, Toast notifications (replacing browser `alert()`), live Cart badge, Farmer Listing publisher + delete, CSV export on Finance & Reports, full 33-district + crop filter + Live Mandi toggle on Prices, Scan History gallery (`/api/disease/scans`), Advisory search/filter/delete, and direct MongoDB wiring for all 22 Lifecycle stages (with progress bar), Cold Storage, Transportation, and SMS Alerts.
+### 4. Production HTTPS Deployment (Docker + Caddy TLS)
+Configure `farmpulse/.env` from `server/.env.production.example` and deploy:
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.production.yml up -d --build
+```
+
+### 5. Build & Sync Android App
+```powershell
+npm run cap:sync
+```
+Then build the signed release `.aab` following [STORE_RELEASE_PACKET.md](file:///C:/WDMS/farmpulse/STORE_RELEASE_PACKET.md).
+
+## Verification & Operations Scripts
+| Command | Purpose |
+|---|---|
+| `npm run build` | Production Vite build |
+| `npm run cap:sync` | Build web app & copy assets to `client/android/` |
+| `npm run backup:verify` | Backup MongoDB + checksum + temp restore verification |
+| `npm run retention:dry-run` | Preview expired tokens, alerts & uploads to purge |
+| `npm run audit:config` | Validate base, review & production-TLS Compose configs |
+| `npm run test:release` | Run full release smoke test against `localhost:3002` (or `$env:FARMPULSE_BASE_URL`) |
+| `npm run test:security` | Run cross-role RBAC, token revocation & recovery smoke test |
+
+## Market-Release Documentation
+- [MOBILE_QA_CHECKLIST.md](file:///C:/WDMS/farmpulse/MOBILE_QA_CHECKLIST.md) — Real-device Android QA matrix
+- [STORE_RELEASE_PACKET.md](file:///C:/WDMS/farmpulse/STORE_RELEASE_PACKET.md) — Signed AAB, listing & Data Safety draft
+- [OPERATIONS_RUNBOOK.md](file:///C:/WDMS/farmpulse/OPERATIONS_RUNBOOK.md) — Monitoring, alerts, backups & rollback procedure
+
+## Open Endpoints
+- Web App: **http://localhost:5173**
+- API Health: **http://localhost:5001/api/health**
+- API Readiness: **http://localhost:5001/api/health/ready**
+- Public Config/Flags: **http://localhost:5001/api/config/public**
+- ML API Health: **http://127.0.0.1:8000/health**

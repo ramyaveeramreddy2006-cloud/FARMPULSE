@@ -6,6 +6,10 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def localReleaseProperties = new Properties()
+def localReleasePropertiesFile = rootProject.file('keystore.properties')
+if (localReleasePropertiesFile.exists()) localReleasePropertiesFile.withInputStream { localReleaseProperties.load(it) }
+def releaseProperty = { key -> project.findProperty(key) ?: localReleaseProperties.getProperty(key) }
 
 android {
     namespace = "com.agriconnect.farmpulse"
@@ -13,8 +17,14 @@ android {
     defaultConfig {
         applicationId "com.agriconnect.farmpulse"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 2
-        versionName "1.1.0"
+        versionCode 3
+        versionName "1.2.0"
+        manifestPlaceholders = [
+            appLinkHost: (project.findProperty('appLinkHost') ?: 'app.example.com'),
+            apiDomain: (project.findProperty('apiDomain') ?: 'api.example.com'),
+            apiCertPin: (project.findProperty('apiCertPin') ?: 'REPLACE_WITH_BASE64_SHA256_SPKI_PIN'),
+            apiBackupCertPin: (project.findProperty('apiBackupCertPin') ?: 'REPLACE_WITH_BACKUP_BASE64_SHA256_SPKI_PIN')
+        ]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +32,34 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseProperty('releaseStoreFile')) storeFile file(releaseProperty('releaseStoreFile'))
+            if (releaseProperty('releaseStorePassword')) storePassword releaseProperty('releaseStorePassword')
+            if (releaseProperty('releaseKeyAlias')) keyAlias releaseProperty('releaseKeyAlias')
+            if (releaseProperty('releaseKeyPassword')) keyPassword releaseProperty('releaseKeyPassword')
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def releasePackagingRequested = taskGraph.allTasks.any { ['assembleRelease', 'bundleRelease'].contains(it.name) }
+    if (releasePackagingRequested) {
+        def required = ['releaseStoreFile', 'releaseStorePassword', 'releaseKeyAlias', 'releaseKeyPassword', 'apiDomain', 'apiCertPin', 'apiBackupCertPin', 'appLinkHost']
+        def missing = required.findAll { !releaseProperty(it) }
+        def placeholders = ['apiDomain', 'appLinkHost'].findAll { releaseProperty(it) && releaseProperty(it).toString().contains('example.com') }
+        placeholders += ['apiCertPin', 'apiBackupCertPin'].findAll { releaseProperty(it) && releaseProperty(it).toString().contains('REPLACE') }
+        def storePath = releaseProperty('releaseStoreFile') ? file(releaseProperty('releaseStoreFile')) : null
+        if (missing || placeholders || !storePath?.exists()) {
+            throw new GradleException('Release signing properties, a private keystore, and real Android App Link/API certificate pins are required. Configure them privately; never commit keys.')
         }
     }
 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">${apiDomain}</domain>
+        <pin-set expiration="2030-12-31">
+            <pin digest="SHA-256">${apiCertPin}</pin>
+            <pin digest="SHA-256">${apiBackupCertPin}</pin>
+        </pin-set>
+    </domain-config>
+</network-security-config>

@@ -6,15 +6,22 @@ client/android/.gradle/
 client/android/.idea/
 client/android/**/build/
 client/android/local.properties
+client/android/keystore.properties
+*.jks
+*.keystore
 **/__pycache__/
 *.py[cod]
 
 # Secrets and runtime state
+/secrets/
 **/.env
 **/.env.*
 !**/.env.example
+!**/.env.production.example
+!**/.env.review.example
 server/uploads/*
 !server/uploads/.gitkeep
+server/backups/
 
 # Dataset archives are curated at the WDMS repository root
 /data/datasets/*.zip

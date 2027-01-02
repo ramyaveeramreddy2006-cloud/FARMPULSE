@@ -2,14 +2,15 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { readFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import {
   User, Farm, Soil, Crop, Expense, Sale, Listing, Advisory, MarketPrice,
   LifecycleRecord, ColdStorageBatch, Shipment, SmsAlert, ChatMessage
 } from './models.js';
 
 const LOCAL_MONGODB_URI = process.env.LOCAL_MONGODB_URI || 'mongodb://127.0.0.1:27017/farmpulse';
-if (process.env.DEMO_MODE !== 'true' || process.env.NODE_ENV === 'production' && process.env.DEMO_MODE !== 'true') {
-  console.log('Seeding disabled: demo accounts require an isolated review database with DEMO_MODE=true.');
+if (process.env.DEMO_MODE !== 'true' || process.env.NODE_ENV === 'production') {
+  console.log('Seeding disabled: demo accounts may only be seeded in a non-production isolated review database with DEMO_MODE=true.');
   process.exit(0);
 }
 
@@ -31,23 +32,24 @@ async function connectDb() {
 await connectDb();
 
 const accounts = [
-  ['Demo Farmer', 'farmer@farmpulse.in', 'farmer123', 'farmer', 'Rangareddy'],
-  ['Demo Buyer', 'buyer@farmpulse.in', 'buyer123', 'buyer', 'Hyderabad'],
-  ['Demo Middleman', 'middleman@farmpulse.in', 'middleman123', 'middleman', 'Nalgonda'],
-  ['Cold Storage Operator', 'cold@farmpulse.in', 'cold1234', 'cold_storage', 'Suryapet'],
-  ['Agriculture Officer', 'officer@farmpulse.in', 'officer123', 'officer', 'Warangal'],
-  ['Platform Admin', 'admin@farmpulse.in', 'admin123', 'admin', 'Hyderabad']
+  ['Demo Farmer', 'farmer@farmpulse.in', 'farmer', 'Rangareddy'],
+  ['Demo Buyer', 'buyer@farmpulse.in', 'buyer', 'Hyderabad'],
+  ['Demo Middleman', 'middleman@farmpulse.in', 'middleman', 'Nalgonda'],
+  ['Cold Storage Operator', 'cold@farmpulse.in', 'cold_storage', 'Suryapet'],
+  ['Agriculture Officer', 'officer@farmpulse.in', 'officer', 'Warangal'],
+  ['Platform Admin', 'admin@farmpulse.in', 'admin', 'Hyderabad']
 ];
 
 const users = {};
-for (const [name, email, password, role, district] of accounts) {
+for (const [name, email, role, district] of accounts) {
   let u = await User.findOne({ email });
   if (!u) {
+    const initialPassword = `${randomBytes(48).toString('base64url')}aA1!`;
     u = await User.create({
       name, email, role, district, active: true,
-      passwordHash: await bcrypt.hash(password, 12)
+      passwordHash: await bcrypt.hash(initialPassword, 12)
     });
-    console.log(`Created account: ${email} (${role})`);
+    console.log(`Created isolated demo identity: ${email} (${role}); choose its role through the local review-only endpoint.`);
   }
   users[role] = u;
 }

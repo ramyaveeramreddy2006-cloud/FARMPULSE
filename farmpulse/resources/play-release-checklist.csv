@@ -1,13 +1,13 @@
 Area,Check,Current evidence,Required before production release
-Demo safety,Demo users and sample data,Seed script and role chooser,Disable seeded public credentials outside isolated review instances; never use shared demo identities for real accounts
-Authentication,Password handling and account protection,JWT authentication and request limits added,Use production HTTPS; implement account recovery and independent security review
+Demo safety,Demo users and sample data,Base production stack uses DEMO_MODE=false; review overlay enables isolated role login,Use docker-compose.review.yml only for isolated local review; production Compose disables demo login and seeding
+Authentication,Password handling and account protection,30-minute tokens; token-version revocation; hashed one-time reset tokens with 30-minute expiry; no static seed passwords,Configure company SMTP and secure links; audit recovery with real accounts before launch
 Authorization,Personal records and write routes,Ownership checks added to farm lifecycle storage and shipment records,Test every role on every route and review IDOR access across real accounts
-Integrations,Payments SMS disease recognition weather and ML,Demo-only statuses surfaced clearly,Use tested provider adapters; confirm privacy terms and service contracts before claiming production integration
+Integrations,Payments SMS disease recognition weather and ML,Payment/alert/disease code clearly reports unconfigured or not implemented,Implement and validate company-approved provider adapters and contracts; otherwise hide live-action controls and disclose limitations
 Backups,Database durability and restore process,Compose MongoDB named volume,Configure encrypted off-site backups and test restore before handling business data
 Privacy,Data collection notice,privacy.html template included,Insert legal company owner verified vendors retention and jurisdiction-reviewed policy; publish HTTPS URL
 Deletion,User account and data deletion,delete-account.html template included,Set a staffed verification workflow delete associated records and publish retention deadlines
 Support,Published company support contact,support.html template included,Replace placeholders with a monitored email and response policy
-Mobile,Accessibility and small-screen review,Responsive UI and Android Capacitor project,Test keyboard screen reader low-end Android offline and slow networks on real devices
-Play listing,Store listing and review access,Release checklist included,Prepare signed AAB screenshots description content rating data safety and reviewer demo access per current Play Console requirements
-Security,Secrets and upload protection,JWT startup requires a long production secret; uploads limited and authenticated,Rotate leaked credentials; add malware checks HTTPS and infrastructure monitoring; audit dependencies and API limits
+Mobile,Accessibility and small-screen review,Responsive UI; Capacitor Android project and App Links intent-filter,Test TalkBack keyboard permissions offline startup, upgrade, and external HTTPS API on real devices
+Play listing,Store listing and review access,Company checklist and signing properties template included,Set applicationId to company-owned ID; create and secure upload key; publish Digital Asset Links; test signed app bundle and review listing
+Security,Secrets and upload protection,JWT startup requires 32+ characters; session tokens expire after 30 minutes; reset revokes sessions; upload signature validation; error webhook hooks,Set private secrets; complete independent authorization/dependency audit; configure company monitoring receiver, malware scanning, HTTPS, backup and restore drills
 Emergency,Medical agriculture and safety claims,App contains indicative advisory disclaimer,Verify phone numbers and advice locally; avoid claiming emergency response or reliable diagnoses without approved services

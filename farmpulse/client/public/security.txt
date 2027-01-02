@@ -1,0 +1,6 @@
+Contact: mailto:[company-security-contact@example.com]
+Expires: [replace-with-ISO-8601-expiry]
+Preferred-Languages: en
+Policy: https://[company-domain]/security-policy
+
+This template is not a security contact until the company replaces and verifies all bracketed values.

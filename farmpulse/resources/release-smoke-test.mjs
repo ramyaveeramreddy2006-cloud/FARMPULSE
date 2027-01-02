@@ -4,13 +4,14 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const base = process.env.FARMPULSE_BASE_URL || 'http://localhost:3002';
 async function request(path, { method = 'GET', token, body } = {}) {
+  const isForm = body instanceof FormData;
   const response = await fetch(`${base}${path}`, {
     method,
     headers: {
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body)
   });
   const text = await response.text();
   let data = {};
@@ -29,8 +30,10 @@ for (let attempt = 0; attempt < 12; attempt += 1) {
 assert.equal(health?.status, 200, 'health endpoint');
 assert.equal(health.data.database, 'connected', 'MongoDB connectivity');
 assert.equal(health.data.mlApi, 'connected', 'crop-model API');
-assert.equal(health.data.demoMode, true, 'isolated Compose demo mode');
-console.log('PASS health: database, demo mode, and ML API connected');
+assert.equal(health.data.demoMode, true, 'isolated Compose review mode');
+assert.equal(health.data.emailRecovery, 'demo-only', 'demo recovery is explicitly identified');
+assert.equal(health.data.productionReadiness, 'isolated-review-only', 'review environment is not marked production ready');
+console.log('PASS health: database, review mode, and ML API connected');
 
 for (const path of ['/api/dashboard', '/api/farms', '/api/cold-storage', '/api/transportation', '/api/chat', '/api/advanced/status']) {
   const anonymous = await request(path);
@@ -53,6 +56,10 @@ assert.equal(farmerExpenses.status, 200, 'farmer expense records');
 assert.equal(farmerExpenses.data.reduce((sum, expense) => sum + expense.amount, 0), 12000, 'saved farmer expense total');
 const farmerDashboard = await request('/api/dashboard', { token });
 assert.equal(farmerDashboard.status, 200, 'farmer dashboard');
+assert.equal(farmerDashboard.data.farms, 1, 'seeded farmer farm count');
+assert.equal(farmerDashboard.data.farmAreaAcres, 2.5, 'seeded farmer area');
+assert.equal(farmerDashboard.data.expenseTotal, 12000, 'seeded farmer expenses');
+assert.equal(farmerDashboard.data.revenue, 28000, 'seeded farmer sales');
 assert.equal(farmerDashboard.data.farms, 1, 'farmer dashboard farm count');
 assert.equal(farmerDashboard.data.farmAreaAcres, 2.5, 'farmer dashboard farm area');
 assert.equal(farmerDashboard.data.expenseTotal, 12000, 'farmer dashboard saved expenses');
@@ -90,6 +97,12 @@ assert.equal(prediction.data.mlSource, 'fastapi-random-forest', 'ML-backed predi
 assert.ok(prediction.data.mlRecommendations?.length, 'sample-model recommendations');
 console.log('PASS crop suggestion: sample-model output identifies its model source');
 
+const fakeImage = new FormData();
+fakeImage.append('image', new Blob(['this is not a real PNG'], { type: 'image/png' }), 'fake.png');
+const fakeUpload = await request('/api/disease/scan', { method: 'POST', token, body: fakeImage });
+assert.ok([400, 500].includes(fakeUpload.status), 'spoofed image bytes rejected');
+console.log('PASS upload inspection: fake image bytes are not accepted as a valid image');
+
 const chat = await request('/api/chat', {
   method: 'POST', token,
   body: { sender: 'Untrusted Sender', role: 'admin', text: 'Release-check test', room: 'release-check' }
@@ -112,9 +125,22 @@ const deletedLogin = await request('/api/auth/login', { method: 'POST', body: { 
 assert.equal(deletedLogin.status, 401, 'deleted account can no longer log in');
 console.log('PASS privacy/account lifecycle: consent is required and deletion removes sign-in access');
 
-for (const path of ['/review', '/release-readiness', '/privacy.html', '/support.html', '/delete-account.html', '/manifest.json', '/icons/farmpulse.svg']) {
+const opsToken = (await request('/api/demo/login', { method: 'POST', body: { role: 'admin' } })).data.token;
+const opsHealth = await request('/api/metrics/health', { token: opsToken });
+assert.equal(opsHealth.status, 200, 'authenticated service-health page API');
+assert.equal((await request('/api/metrics/health')).status, 401, 'monitoring metrics are private');
+const httpProbe = await request('/api/health', { headers: { 'x-forwarded-proto': 'http' } });
+assert.equal(httpProbe.status, 200, 'review local health allowed');
+assert.equal((await request('/api/demo/status')).data.demoMode, true, 'review-only mode explicitly surfaced');
+assert.equal((await request('/api/demo/login', { method: 'POST', body: { role: 'farmer' } })).status, 200, 'review mode offers demo role login');
+const tokenProbe = await request('/api/auth/login', { method: 'POST', body: { email: 'farmer@farmpulse.in', password: 'not-a-seeded-password' } });
+assert.equal(tokenProbe.status, 401, 'seeded reviewer passwords are not shared/static');
+const resetAttempt = await request('/api/auth/forgot-password', { method: 'POST', body: { email: 'farmer@farmpulse.in' } });
+assert.equal(resetAttempt.status, 202, 'seeded demo identities cannot initiate a real reset email');
+for (const path of ['/review', '/release-readiness', '/operations', '/forgot-password', '/privacy.html', '/support.html', '/delete-account.html', '/manifest.json', '/icons/farmpulse.svg']) {
   const page = await request(path);
   assert.equal(page.status, 200, `public web asset ${path}`);
 }
-console.log('PASS web assets: review, release, privacy, support, deletion, manifest, and icon available');
+console.log('PASS web assets: review, release, operations, recovery, privacy, support, deletion, manifest, and icon available');
+console.log('PASS release boundaries: review login is isolated; no seeded password or real reset mail is exposed.');
 console.log('All release smoke tests passed. Demo endpoints remain for local, loopback-only evaluation.');

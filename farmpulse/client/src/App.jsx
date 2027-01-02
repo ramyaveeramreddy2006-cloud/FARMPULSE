@@ -8,9 +8,23 @@ import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, LineChart, Line, CartesianGrid
 } from 'recharts';
 import districtsData from './districts.json';
+import { App as CapacitorApp } from '@capacitor/app';
+import { io } from 'socket.io-client';
+import { enqueueMutation, flushMutations, pendingMutations } from './offlineQueue.js';
+import translations from './translations.json';
+import {
+  PrecisionFarmPage, SchemesFinancePage, SupplyChainProPage,
+  TraceabilityPage, ServicesHubPage, AdminAnalyticsProPage
+} from './NextGenPages.jsx';
+import {
+  IoTSimulatorPage, JudgeTourPage, SettingsPage
+} from './HackathonSuite.jsx';
 
 const districtOptions = districtsData.map(x => x.name);
-const API = '/api';
+const API = String(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+const API_ORIGIN = API.startsWith('http') ? API.replace(/\/api$/, '') : '';
+const assetUrl = p => (p && API_ORIGIN && p.startsWith('/') ? `${API_ORIGIN}${p}` : p);
+const PUBLIC_FRONTEND_URL = String(import.meta.env.VITE_PUBLIC_URL || window.location.origin).replace(/\/$/, '');
 
 const pages = [
   ['Home', '/', 'home'],
@@ -41,6 +55,16 @@ const pages = [
   ['Dataset & AI Training Centre', '/dataset-lab', 'dataset-lab'],
   ['Company Review Demo', '/review', 'review'],
   ['Release Readiness', '/release-readiness', 'release-readiness'],
+  ['Operations Health', '/operations', 'operations'],
+  ['AI & Precision Farming', '/precision', 'precision'],
+  ['Schemes, Loan Pack & TDS', '/schemes', 'schemes'],
+  ['Bulk Auctions & Trucks', '/supply-pro', 'supply-pro'],
+  ['QR Traceability', '/trace', 'trace'],
+  ['Rentals, Labour & FPO', '/services', 'services'],
+  ['Admin Funnel Analytics', '/admin-analytics', 'admin-analytics'],
+  ['90s Judge Tour & Impact', '/judge-tour', 'judge-tour'],
+  ['Live IoT Simulator', '/iot-simulator', 'iot-simulator'],
+  ['Settings', '/settings', 'settings'],
   ['1. Land Selection', '/lifecycle/land-selection', 'lifecycle'],
   ['2. Soil Testing', '/lifecycle/soil-testing', 'lifecycle'],
   ['3. Land Preparation', '/lifecycle/land-preparation', 'lifecycle'],
@@ -150,17 +174,127 @@ function downloadText(filename, text) {
   a.click();
 }
 
+async function downloadAuthorizedFile(path, filename) {
+  const token = sessionStorage.getItem('fp_token');
+  const r = await fetch(API + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({}));
+    throw new Error(err.message || `Download failed (${r.status})`);
+  }
+  const blob = await r.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
 async function api(path, opts = {}) {
-  const token = localStorage.getItem('fp_token');
+  const token = sessionStorage.getItem('fp_token');
   const headers = {
     ...(opts.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: 'Bearer ' + token } : {}),
     ...opts.headers
   };
-  const r = await fetch(API + path, { ...opts, headers });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.message || 'Request failed');
-  return data;
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => ctrl.abort(), opts.timeoutMs || 15000);
+  try {
+    const r = await fetch(API + path, { ...opts, headers, signal: opts.signal || ctrl.signal });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.message || `Request failed (${r.status})`);
+    return data;
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Request timed out. Check your connection and try again.');
+    const method = String(opts.method || 'GET').toUpperCase();
+    if (err instanceof TypeError && method === 'GET' && /^\/(farms|expenses)$/.test(path)) {
+      try { return await pendingMutations(path); } catch {}
+    }
+    if (err instanceof TypeError && method === 'POST' && /^\/(farms|expenses)$/.test(path) && token && opts.body) {
+      try {
+        const mutation = await enqueueMutation(path, JSON.parse(opts.body));
+        return { _id: mutation.id, _offlinePending: true, ...mutation.body };
+      } catch {}
+    }
+    if (err instanceof TypeError) throw new Error('Network unreachable. Check your internet connection.');
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+window.addEventListener('online', () => {
+  flushMutations(API, sessionStorage.getItem('fp_token')).then(count => {
+    if (count) notifyToast(`${count} offline change${count === 1 ? '' : 's'} synced`, 'success');
+  }).catch(() => {});
+});
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(err) {
+    return { hasError: true, message: err?.message || 'Unexpected UI error' };
+  }
+  componentDidCatch(err) {
+    try {
+      fetch(API + '/client-errors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: String(err?.message || 'UI crash').slice(0, 200), component: 'ErrorBoundary', source: 'react' })
+      }).catch(() => {});
+    } catch {}
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="error-boundary" role="alert">
+          <h1>Something went wrong</h1>
+          <p>{this.state.message}</p>
+          <button className="btn" onClick={() => window.location.reload()}>Reload app</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function OfflineBanner({ lang = 'English' }) {
+  const [offline, setOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false));
+  useEffect(() => {
+    const onOff = () => setOffline(true);
+    const onOn = () => setOffline(false);
+    window.addEventListener('offline', onOff);
+    window.addEventListener('online', onOn);
+    return () => { window.removeEventListener('offline', onOff); window.removeEventListener('online', onOn); };
+  }, []);
+  if (!offline) return null;
+  return <div className="offline-banner" role="alert">{translations[lang]?.offline || translations.English.offline}</div>;
+}
+
+function ProtectedImage({ src, alt, className = '', style = {} }) {
+  const [blobUrl, setBlobUrl] = useState('');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let url = '';
+    setFailed(false);
+    setBlobUrl('');
+    const token = sessionStorage.getItem('fp_token');
+    fetch(assetUrl(src), { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+      .then(r => { if (!r.ok) throw new Error('Image unavailable'); return r.blob(); })
+      .then(b => {
+        if (!active) return;
+        url = URL.createObjectURL(b);
+        setBlobUrl(url);
+      })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+  }, [src]);
+  if (failed) return <div style={{ padding: '14px', fontSize: '11px', color: '#6b7280', background: '#f3f4f6', textAlign: 'center', ...style }}>Preview unavailable</div>;
+  if (!blobUrl) return <div style={{ padding: '14px', fontSize: '11px', color: '#6b7280', background: '#f3f4f6', textAlign: 'center', ...style }}>Loading…</div>;
+  return <img src={blobUrl} alt={alt} className={className} style={style} loading="lazy" />;
 }
 
 function getCartItems() {
@@ -171,12 +305,12 @@ function getCartItems() {
   }
 }
 
-function addToCartGlobal(name, category, price = 40) {
+function addToCartGlobal(name, category, price = 40, listingId = '') {
   try {
     const c = getCartItems();
     const idx = c.findIndex(x => x.name === name);
-    if (idx >= 0) c[idx].qty = (c[idx].qty || 1) + 1;
-    else c.unshift({ id: Date.now() + Math.random(), name, category, price, qty: 1 });
+    if (idx >= 0) { c[idx].qty = (c[idx].qty || 1) + 1; if (listingId) c[idx].listingId = listingId; }
+    else c.unshift({ id: Date.now() + Math.random(), listingId, name, category, price, qty: 1 });
     localStorage.setItem('fp_cart', JSON.stringify(c));
     window.dispatchEvent(new Event('fp-cart-updated'));
   } catch {}
@@ -243,6 +377,29 @@ function useLoad(path) {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   useEffect(() => {
+    if (localStorage.getItem('fp_lite_mode') === '1') document.body.classList.add('lite-mode');
+    if (localStorage.getItem('fp_theme') === 'dark') document.body.classList.add('high-contrast-theme');
+  }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const token = sessionStorage.getItem('fp_token');
+    if (!token) return undefined;
+    const socket = io(API_ORIGIN || window.location.origin, { auth: { token }, transports: ['websocket', 'polling'] });
+    socket.on('coldstorage:reading', ev => {
+      if (ev?.breached) {
+        notifyToast(`🚨 Cold-storage breach: ${ev.batchCode} at ${ev.temperature}°C`, 'error');
+      }
+    });
+    socket.on('auction:bid', ev => {
+      if (ev?.auctionId) {
+        notifyToast(`New bid: ₹${ev.currentHighBid}/kg by ${ev.bidderName || 'Buyer'}`, 'info');
+      }
+    });
+    return () => socket.disconnect();
+  }, [user]);
+
+  useEffect(() => {
     let live = true;
     api(path)
       .then(x => { if (live) { setData(x); setError(''); } })
@@ -292,6 +449,29 @@ function WeatherBanner({ defaultDistrict = 'Hyderabad' }) {
   const [district, setDistrict] = useState(defaultDistrict);
   const [w, setW] = useState(null);
   useEffect(() => {
+    if (localStorage.getItem('fp_lite_mode') === '1') document.body.classList.add('lite-mode');
+    if (localStorage.getItem('fp_theme') === 'dark') document.body.classList.add('high-contrast-theme');
+  }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const token = sessionStorage.getItem('fp_token');
+    if (!token) return undefined;
+    const socket = io(API_ORIGIN || window.location.origin, { auth: { token }, transports: ['websocket', 'polling'] });
+    socket.on('coldstorage:reading', ev => {
+      if (ev?.breached) {
+        notifyToast(`🚨 Cold-storage breach: ${ev.batchCode} at ${ev.temperature}°C`, 'error');
+      }
+    });
+    socket.on('auction:bid', ev => {
+      if (ev?.auctionId) {
+        notifyToast(`New bid: ₹${ev.currentHighBid}/kg by ${ev.bidderName || 'Buyer'}`, 'info');
+      }
+    });
+    return () => socket.disconnect();
+  }, [user]);
+
+  useEffect(() => {
     let live = true;
     api('/weather?district=' + encodeURIComponent(district))
       .then(d => live && setW(d))
@@ -333,26 +513,75 @@ function App() {
   const loc = useLocation();
   const cartCount = useCartCount();
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('fp_user') || 'null'); } catch { return null; }
+    try { return JSON.parse(sessionStorage.getItem('fp_user') || 'null'); } catch { return null; }
   });
   const [lang, setLang] = useState(() => localStorage.getItem('fp_lang') || 'English');
+  useEffect(() => { if (navigator.onLine) flushMutations(API, sessionStorage.getItem('fp_token')).catch(() => {}); }, []);
   const [toggle, setToggle] = useState(false);
+  const [lifecycleOpen, setLifecycleOpen] = useState(false);
   const [health, setHealth] = useState(null);
-  const [authMode, setAuthMode] = useState(() => (loc.pathname === '/register' ? 'register' : 'login'));
-  const t = langs[lang] || langs.English;
+  const [publicConfig, setPublicConfig] = useState(null);
+  const [authMode, setAuthMode] = useState(() => loc.pathname === '/register' ? 'register' : loc.pathname === '/forgot-password' ? 'forgot' : loc.pathname === '/reset-password' ? 'reset' : 'login');
+  const t = { ...(langs[lang] || langs.English), ...(translations[lang] || translations.English) };
+
+  useEffect(() => {
+    if (!CapacitorApp?.addListener) return undefined;
+    let listener;
+    CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+      try {
+        const link = new URL(url);
+        if (link.pathname === '/reset-password' && link.hash.startsWith('#reset=')) {
+          const token = link.hash.slice(7);
+          window.history.replaceState(null, '', '/reset-password');
+          setAuthMode('reset');
+          nav('/reset-password', { state: { resetToken: token } });
+        }
+      } catch {}
+    }).then(handle => { listener = handle; });
+    return () => { if (listener) listener.remove(); };
+  }, [nav]);
 
   useEffect(() => {
     if (loc.pathname === '/register') setAuthMode('register');
+    else if (loc.pathname === '/forgot-password') setAuthMode('forgot');
+    else if (loc.pathname === '/reset-password') setAuthMode('reset');
     else if (loc.pathname === '/login') setAuthMode('login');
   }, [loc.pathname]);
 
   useEffect(() => {
-    api('/health').then(setHealth).catch(() => setHealth({ status: 'offline', database: 'disconnected', mlApi: 'offline' }));
+    if (localStorage.getItem('fp_lite_mode') === '1') document.body.classList.add('lite-mode');
+    if (localStorage.getItem('fp_theme') === 'dark') document.body.classList.add('high-contrast-theme');
+  }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const token = sessionStorage.getItem('fp_token');
+    if (!token) return undefined;
+    const socket = io(API_ORIGIN || window.location.origin, { auth: { token }, transports: ['websocket', 'polling'] });
+    socket.on('coldstorage:reading', ev => {
+      if (ev?.breached) {
+        notifyToast(`🚨 Cold-storage breach: ${ev.batchCode} at ${ev.temperature}°C`, 'error');
+      }
+    });
+    socket.on('auction:bid', ev => {
+      if (ev?.auctionId) {
+        notifyToast(`New bid: ₹${ev.currentHighBid}/kg by ${ev.bidderName || 'Buyer'}`, 'info');
+      }
+    });
+    return () => socket.disconnect();
+  }, [user]);
+
+  useEffect(() => {
+    let live = true;
+    const loadHealth = () => api('/health').then(value => { if (live) setHealth(value); }).catch(() => { if (live) setHealth({ status: 'offline', database: 'disconnected', mlApi: 'offline', emailRecovery: 'unavailable' }); });
+    loadHealth();
+    api('/config/public').then(cfg => { if (live) setPublicConfig(cfg); }).catch(() => {});
+    const timer = setInterval(loadHealth, 30000);
+    return () => { live = false; clearInterval(timer); };
   }, []);
 
   const logout = () => {
-    localStorage.removeItem('fp_token');
-    localStorage.removeItem('fp_user');
+    try { sessionStorage.clear(); } catch {}
     setUser(null);
     notifyToast('Logged out successfully', 'info');
     nav('/');
@@ -360,16 +589,18 @@ function App() {
 
   const login = async (data, demoLogin = false) => {
     const x = await api(demoLogin ? '/demo/login' : '/auth/login', { method: 'POST', body: JSON.stringify(data) });
-    localStorage.setItem('fp_token', x.token);
-    localStorage.setItem('fp_user', JSON.stringify(x.user));
+    sessionStorage.setItem('fp_token', x.token);
+    sessionStorage.setItem('fp_user', JSON.stringify(x.user));
     setUser(x.user);
     notifyToast(`Welcome back, ${x.user.name}!`);
     nav('/dashboard');
   };
 
-  if (!user && !['/review', '/release-readiness'].includes(loc.pathname)) {
+  if (!user && !['/review', '/release-readiness', '/operations'].includes(loc.pathname)) {
     return (
       <div className="app">
+        <a className="skip-link" href="#main-content">Skip to main content</a>
+        <OfflineBanner lang={lang} />
         <ToastContainer />
         <header className="top">
           <div className="brand">
@@ -385,18 +616,20 @@ function App() {
             <button className={authMode === 'register' ? 'btn' : 'btn outline'} onClick={() => { setAuthMode('register'); nav('/register'); }}>Register</button>
           </div>
         </header>
-        <main className="main">
-          <AuthPage mode={authMode} setMode={setAuthMode} login={login} demoMode={health?.demoMode === true} />
+        <main id="main-content" className="main">
+          <AuthPage mode={authMode} setMode={setAuthMode} login={login} demoMode={health?.demoMode === true} publicConfig={publicConfig} />
         </main>
-        <footer><a href="/privacy.html">Privacy</a> · <a href="/support.html">Support</a> · <a href="/delete-account.html">Delete account</a> · <Link to="/review">Company demo</Link></footer>
+        <footer><a href={publicConfig?.privacyUrl || '/privacy.html'}>Privacy</a> · <a href={publicConfig?.supportUrl || '/support.html'}>Support</a> · <a href={publicConfig?.deletionUrl || '/delete-account.html'}>Delete account</a> · <Link to="/review">Company demo</Link></footer>
       </div>
     );
   }
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <OfflineBanner lang={lang} />
       <ToastContainer />
-      {health?.demoMode && <div className="demoBanner" role="status">DEMO INSTANCE · Sample accounts/data only · No real payments, SMS, or disease diagnosis</div>}
+      {health?.demoMode ? <div className="demoBanner" role="status">REVIEW MODE · Sample data only · No payments, SMS, or disease diagnosis</div> : <div className="demoBanner releaseBanner" role="status">PRODUCTION CONFIGURATION · Verify company support, policies, monitoring and provider integrations</div>}
       <header className="top">
         <Link to="/" className="brand">
           <span className="brandmark"><Sprout /></span>
@@ -407,6 +640,17 @@ function App() {
             <span className={`status-dot ${health?.database === 'connected' ? 'ok' : 'off'}`} />
             {health?.dbMode ? `DB:${health.dbMode}` : 'DB'} · ML:{health?.mlApi === 'connected' ? 'on' : 'off'}
           </span>
+          <button
+            type="button"
+            className="smallbtn"
+            title="Toggle Low-Bandwidth 2G Lite Mode"
+            onClick={() => {
+              const next = !document.body.classList.contains('lite-mode');
+              document.body.classList.toggle('lite-mode', next);
+              localStorage.setItem('fp_lite_mode', next ? '1' : '0');
+              notifyToast(next ? 'Lite Mode enabled (images hidden for 2G)' : 'Standard Mode enabled', 'info');
+            }}
+          >Lite</button>
           <Globe size={17} />
           <select
             aria-label="Select language"
@@ -414,7 +658,6 @@ function App() {
             onChange={e => {
               setLang(e.target.value);
               localStorage.setItem('fp_lang', e.target.value);
-              window.setAppLanguage && window.setAppLanguage(e.target.value);
             }}
           >
             {Object.keys(langs).map(x => <option key={x}>{x}</option>)}
@@ -425,15 +668,22 @@ function App() {
             {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
           </Link>
           <NotificationsBell />
-          <span className="userpill">{user.name} · {user.role}</span>
-          <button className="btn outline" onClick={logout} title="Logout"><LogOut size={16} /> Logout</button>
+          {user ? (
+            <>
+              <span className="userpill">{user.name} · {user.role}</span>
+              {health?.emailRecovery === 'unconfigured' && <span className="releaseActionWarning" title="Configure SMTP to enable account recovery">Recovery unavailable</span>}
+              <button className="btn outline" onClick={logout} title="Logout"><LogOut size={16} /> Logout</button>
+            </>
+          ) : (
+            <Link className="btn" to="/login">Login</Link>
+          )}
           <button className="iconbtn mobile" onClick={() => setToggle(!toggle)} aria-label="Toggle menu"><Menu /></button>
         </div>
       </header>
       <div className="shell">
         <aside className={toggle ? 'sidebar show' : 'sidebar'}>
           <div className="sidecap">{t.pagesCap}</div>
-          {pages.map(([name, path], i) => (
+          {pages.filter(([, , cat]) => cat !== 'lifecycle').map(([name, path], i) => (
             <Link
               key={path}
               onClick={() => setToggle(false)}
@@ -443,26 +693,40 @@ function App() {
               <span className="num">{String(i + 1).padStart(2, '0')}</span>{name}
             </Link>
           ))}
+          <button type="button" className="side-group-btn" onClick={() => setLifecycleOpen(v => !v)}>
+            <span>22-Stage Lifecycle</span><span>{lifecycleOpen ? '−' : '+'}</span>
+          </button>
+          {lifecycleOpen && pages.filter(([, , cat]) => cat === 'lifecycle').map(([name, path]) => (
+            <Link
+              key={path}
+              onClick={() => setToggle(false)}
+              className={loc.pathname === path ? 'navitem active' : 'navitem'}
+              to={path}
+            >
+              {name}
+            </Link>
+          ))}
           <div className="sidefoot">FarmPulse · WDMS / EWP<br />SDG 9 &amp; SDG 12</div>
         </aside>
-        <main className="main">
-          <RoutesView user={user} login={login} logout={logout} setAuthMode={setAuthMode} lang={lang} t={t} demoMode={health?.demoMode === true} />
+        <main id="main-content" className="main">
+          <RoutesView user={user} login={login} logout={logout} setAuthMode={setAuthMode} lang={lang} setLang={setLang} t={t} demoMode={health?.demoMode === true} publicConfig={publicConfig} />
         </main>
       </div>
       <Assistant lang={lang} t={t} />
-      <nav className="bottomnav">
+      <nav className="bottomnav" aria-label="Mobile quick navigation">
         <Link to="/"><Home size={20} /><span>Home</span></Link>
         <Link to="/catalog"><Leaf size={20} /><span>Categories</span></Link>
         <Link to="/orders"><ClipboardList size={20} /><span>Orders</span></Link>
         <Link to="/accounts"><Users size={20} /><span>Account</span></Link>
         <Link to="/cart"><Store size={20} /><span>Cart{cartCount > 0 ? ` (${cartCount})` : ''}</span></Link>
       </nav>
-      <footer><a href="/privacy.html">Privacy</a> · <a href="/support.html">Support</a> · <a href="/delete-account.html">Delete account</a> · <Link to="/review">Company demo</Link> · Agriculture advice is indicative; verify locally.</footer>
+      <footer><a href={publicConfig?.privacyUrl || '/privacy.html'}>Privacy</a> · <a href={publicConfig?.supportUrl || '/support.html'}>Support</a> · <a href={publicConfig?.deletionUrl || '/delete-account.html'}>Delete account</a> · <Link to="/review">Company demo</Link> · Agriculture advice is indicative; verify locally.</footer>
     </div>
   );
 }
 
 function CompanyReviewPage({ user, login, demoMode }) {
+  const nav = useNavigate();
   const [health, setHealth] = useState(null);
   useEffect(() => { api('/health').then(setHealth).catch(() => setHealth({ status: 'offline', database: 'disconnected', mlApi: 'offline' })); }, []);
   const steps = [
@@ -472,37 +736,91 @@ function CompanyReviewPage({ user, login, demoMode }) {
     ['Review marketplace and operations', '/marketplace', 'Inspect listings, orders, logistics, support and checkout disclosures.'],
     ['Finish privacy and release review', '/release-readiness', 'Check privacy, deletion, support and Play Store readiness items.']
   ];
-  const jump = path => { if (path === '/login' && !user) window.location.assign('/login'); else window.location.assign(path); };
+  const jump = path => nav(path);
   return <>
     <Header eyebrow="STAKEHOLDER WALKTHROUGH" title="Company review demo" sub="A guided walkthrough with seeded sample data, visible service status, and clear demo-only limitations." action={<Link className="btn outline" to="/release-readiness">Release readiness</Link>} />
     <div className="notice demoNotice"><b>Evaluation environment only.</b> Demo role access is for isolated review. Never enter customer, payment, health or sensitive farm data here.</div>
     <div className="stats">
-      <Stat label="Environment" value={health?.demoMode ? 'Demo' : 'Unknown'} sub="Seeded accounts must stay isolated" />
+      <Stat label="Environment" value={health?.demoMode ? 'Demo' : 'Non-demo'} sub="Seeded accounts must stay isolated" />
       <Stat label="Database" value={health?.database || 'Checking'} sub={health?.dbMode || 'Connection mode'} />
       <Stat label="Crop model API" value={health?.mlApi || 'Checking'} sub="Predictions are indicative sample output" />
-      <Stat label="Payment, SMS, diagnosis" value="Not live" sub="No payment captured, message sent or disease diagnosis" />
+      <Stat label="Payment / SMS / vision" value={`${health?.paymentIntegration || 'Checking'} / ${health?.smsDelivery || 'Checking'}`} sub={`Disease AI: ${health?.diseaseDiagnosis || 'Checking'}`} />
     </div>
-    <div className="panel"><h2>Five-step review path</h2><ol className="reviewsteps">{steps.map(([title, path, detail], index) => <li key={path}><b>{index + 1}. {title}</b><p>{detail}</p><button className="btn outline" onClick={() => jump(path)}>Open {path === '/login' ? 'role selection' : title.toLowerCase()} →</button></li>)}</ol></div>
+    <div className="panel"><h2>Five-step review path</h2><ol className="reviewsteps">{steps.map(([title, path, detail], index) => <li key={title}><b>{index + 1}. {title}</b><p>{detail}</p><button className="btn outline" onClick={() => jump(path)}>Open {path === '/login' ? 'role selection' : title.toLowerCase()} →</button></li>)}</ol></div>
     {demoMode && !user && <div className="panel"><h2>Role-based review access</h2><p>One-click role access is enabled only on the isolated local review instance. Never expose this demo instance to the public internet.</p><div className="demo-roles">{demoAccounts.map(role => <button className="demo-role-btn" key={role} onClick={() => login({ role }, true)}>Review as {role}</button>)}</div></div>}
-    <div className="panel"><h2>Integration boundaries</h2><ul><li>Checkout creates a local demo receipt; no payment provider charges a payment.</li><li>SMS is logged as a demo record; no message is transmitted.</li><li>Leaf uploads are stored; no disease diagnosis is generated.</li><li>Crop model predictions are trained on sample data and are not agronomic guarantees.</li></ul><p>Use the release-readiness page for unresolved company, privacy, provider, device and store checks.</p></div>
+    <div className="panel"><h2>Integration status</h2><ul><li>Checkout and notification providers activate only when server credentials and webhook settings are configured.</li><li>Vision screening uses the configured provider and escalates low-confidence results to officers.</li><li>Crop model predictions remain indicative and are not agronomic guarantees.</li></ul><p>Use the release-readiness page for unresolved company, privacy, provider, device and store checks.</p></div>
   </>;
 }
 
-function ReleaseReadinessPage() {
-  const checks = [
-    ['Company identity and contact', 'Privacy, deletion and support templates still have organization and contact placeholders.'],
-    ['Production access', 'Remove shared demo login, disable seeded demo identities and set unique strong secrets.'],
-    ['API and transport security', 'Configure public HTTPS, secure deployment, data retention, backups and role-by-role authorization review.'],
-    ['Provider integrations', 'Payment, SMS and disease-analysis adapters are not implemented; demo placeholders are labeled.'],
-    ['Data safety and privacy', 'Verify actual analytics, storage, location, image, microphone and vendor data handling. Complete applicable store disclosures.'],
-    ['Android release', 'Build and sign the reviewed application bundle; test upgrades and accessibility on real Android devices.'],
-    ['Store listing', 'Company must verify audience, content rating, app details, assets, policy links and current Play Console requirements.'],
-    ['Agriculture and emergency claims', 'Validate advice, district information, phone numbers and local regulatory requirements with responsible experts.']
-  ];
-  return <><Header eyebrow="PRE-RELEASE REVIEW" title="Release readiness" sub="A practical review checklist. Checklist completion is not Play Store approval or a security certification." /><div className="notice"><b>Not production approved.</b> Public company contact, final privacy policy, deletion handling, deployed HTTPS backend, policy review, real-device tests and Play Console submission remain company responsibilities.</div><div className="panel"><h2>Release blockers and evidence</h2><div className="releaseChecks">{checks.map(([title, detail]) => <article key={title}><span className="releaseStatus">Company action</span><h3>{title}</h3><p>{detail}</p></article>)}</div><p><a href="/privacy.html">Privacy notice template</a> · <a href="/delete-account.html">Account deletion instructions template</a> · <a href="/support.html">Support template</a></p><p>Full review materials: <code>resources/company-review-flow.json</code> and <code>resources/play-release-checklist.csv</code>.</p></div></>;
+function OperationsHealthPage({ user }) {
+  const [health, setHealth] = useState(null);
+  const [error, setError] = useState('');
+  const refresh = useCallback(() => api('/metrics/health').then(h => { setHealth(h); setError(''); }).catch(e => setError(e.message)), []);
+  useEffect(() => {
+    if (!['officer', 'admin'].includes(user?.role)) return undefined;
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => clearInterval(timer);
+  }, [refresh, user?.role]);
+  const check = health?.checks || {};
+  if (!['officer', 'admin'].includes(user?.role)) return <div className="notice">Operations health requires an officer or administrator account.</div>;
+  return <>
+    <Header eyebrow="OPERATIONS" title="Service health and alerts" sub="Database, model, email, error counters, and audit checks refreshed every 30s." action={<button className="btn outline" onClick={refresh}>Refresh checks</button>} />
+    {error && <div className="notice">Health data unavailable: {error}</div>}
+    <div className="stats">
+      <Stat label="Overall service" value={health?.status || 'Checking'} />
+      <Stat label="MongoDB" value={check.database?.healthy ? 'Connected' : 'Unavailable'} sub={`Mode: ${check.database?.mode || '—'} · Disconnects: ${check.database?.disconnects ?? 0}`} />
+      <Stat label="Crop model" value={check.modelService?.healthy ? 'Connected' : 'Unavailable'} />
+      <Stat label="Recovery email" value={check.emailRecovery?.healthy ? 'Healthy' : check.emailRecovery?.configured ? 'Unhealthy' : 'Not configured'} />
+      <Stat label="Requests / 5xx" value={health ? `${health.counters?.requestsTotal ?? 0} / ${health.counters?.errors5xx ?? 0}` : '—'} sub={`Client errors: ${health?.counters?.clientErrors ?? 0}`} />
+      <Stat label="API uptime / latency" value={health ? `${health.uptimeSeconds}s` : '—'} sub={health ? `${health.responseTimeMs} ms` : ''} />
+    </div>
+    <div className="panel">
+      <h2>Alerts and limitations</h2>
+      <p>Error rate: <b>{health?.errorRate || 'Collecting…'}</b></p>
+      <p>The optional <code>ALERT_WEBHOOK_URL</code> receives health/error notifications with a 5-minute cooldown; attach a durable APM/uptime monitor for production on-call alerting.</p>
+      <p>Payments: {check.payments?.status || 'disabled'} · SMS delivery: {check.smsDelivery?.status || 'not-implemented'} · Disease diagnosis: {check.diseaseDiagnosis?.status || 'not-implemented'}.</p>
+    </div>
+    {user?.role === 'admin' && (
+      <div className="twocol">
+        <div className="panel">
+          <h3>Recent sanitized errors</h3>
+          <DataTable
+            heads={['Time', 'Source', 'Code', 'Message']}
+            rows={(health?.recentErrors || []).map(e => [new Date(e.at).toLocaleTimeString(), e.source, e.code, e.message])}
+          />
+        </div>
+        <div className="panel">
+          <h3>Recent operational audit events</h3>
+          <DataTable
+            heads={['Time', 'Action', 'Role', 'Outcome']}
+            rows={(health?.recentAudit || []).map(a => [new Date(a.createdAt).toLocaleString(), a.action, a.actorRole, a.outcome])}
+          />
+        </div>
+      </div>
+    )}
+  </>;
 }
 
-function RoutesView({ user, login, logout, setAuthMode, lang, t, demoMode }) {
+function ReleaseReadinessPage({ publicConfig }) {
+  const checks = [
+    ['Company identity and contact', publicConfig?.legalPlaceholdersPresent ? 'BLOCKED: Privacy, deletion and support still contain placeholders.' : 'Configured via environment; confirm legal approval before launch.'],
+    ['Production access', 'Demo role login and seeding are restricted to DEMO_MODE=true non-production review instances.'],
+    ['API and transport security', 'Configure public HTTPS domain, Caddy TLS, CLIENT_ORIGIN, SMTP, strong JWT_SECRET, and backup schedules.'],
+    ['Recovery and monitoring', 'One-time reset tokens, password change, structured logging, /api/health/ready, ErrorBoundary, and alert webhook implemented.'],
+    ['Upload inspection & moderation', 'Extension, MIME type, magic-byte validation, ClamAV scanning, auth-only serving, and officer/admin review queue implemented. Production uploads fail closed without scanner configuration.'],
+    ['Provider integrations', 'Razorpay/Stripe, Twilio/MSG91/FCM, and licensed plant-vision adapters are connected; provision server secrets and provider webhooks before live traffic.'],
+    ['Data safety and privacy', 'Self-service JSON export, account deletion, and retention-purge script implemented. Publish approved Play Console Data Safety disclosures.'],
+    ['Android release', 'Release builds require the private company keystore, final application ID, HTTPS API domain, and real primary/backup SPKI certificate pins.'],
+    ['App Links', 'Replace assetlinks.json fingerprint and appLinkHost placeholder, publish on HTTPS domain, and verify reset-link opening on real Android devices.'],
+    ['Store listing', 'Company must approve audience, content rating, screenshots, support/privacy/deletion links, and Play Console disclosures.'],
+    ['Signed package tests', 'Build the signed Android AAB and execute MOBILE_QA_CHECKLIST.md on real devices before staged rollout.'],
+    ['Agriculture and emergency claims', 'Validate advice, district information, phone numbers and regulatory requirements with qualified experts.']
+  ];
+  return <><Header eyebrow="PRE-RELEASE REVIEW" title="Release readiness" sub="A practical review checklist. Checklist completion is not Play Store approval or a security certification." /><div className="notice"><b>Not production approved.</b> Public company contact, approved legal policy, deployed HTTPS domain, SMTP, real-device tests, signing key, and Play Console submission remain company responsibilities.</div><div className="panel"><h2>Release blockers and evidence</h2><div className="releaseChecks">{checks.map(([title, detail]) => <article key={title}><span className="releaseStatus">{detail.startsWith('BLOCKED') ? 'Blocker' : 'Company action'}</span><h3>{title}</h3><p>{detail}</p></article>)}</div><p><a href={publicConfig?.privacyUrl || '/privacy.html'}>Privacy notice</a> · <a href={publicConfig?.deletionUrl || '/delete-account.html'}>Account deletion</a> · <a href={publicConfig?.supportUrl || '/support.html'}>Support</a></p><p>Runbooks: <code>MOBILE_QA_CHECKLIST.md</code>, <code>STORE_RELEASE_PACKET.md</code>, <code>OPERATIONS_RUNBOOK.md</code>, <code>resources/play-release-checklist.csv</code>.</p></div></>;
+}
+
+function RoutesView({ user, login, logout, setAuthMode, lang, setLang, t, demoMode, publicConfig }) {
   const path = useLocation().pathname;
   if (path.startsWith('/lifecycle/')) {
     const match = lifecycleOrder.find(([, p]) => p === path);
@@ -514,9 +832,21 @@ function RoutesView({ user, login, logout, setAuthMode, lang, t, demoMode }) {
   switch (path) {
     case '/': return <HomePage t={t} />;
     case '/review': return <CompanyReviewPage user={user} login={login} demoMode={demoMode} />;
-    case '/release-readiness': return <ReleaseReadinessPage />;
-    case '/register': return <AuthPage mode="register" setMode={setAuthMode} login={login} demoMode={demoMode} />;
-    case '/login': return <AuthPage mode="login" setMode={setAuthMode} login={login} demoMode={demoMode} />;
+    case '/release-readiness': return <ReleaseReadinessPage publicConfig={publicConfig} />;
+    case '/operations': return <OperationsHealthPage user={user} />;
+    case '/precision': return <PrecisionFarmPage api={api} notifyToast={notifyToast} />;
+    case '/schemes': return <SchemesFinancePage api={api} downloadAuthorizedFile={downloadAuthorizedFile} notifyToast={notifyToast} />;
+    case '/supply-pro': return <SupplyChainProPage api={api} notifyToast={notifyToast} />;
+    case '/trace': return <TraceabilityPage api={api} notifyToast={notifyToast} />;
+    case '/services': return <ServicesHubPage api={api} notifyToast={notifyToast} />;
+    case '/admin-analytics': return <AdminAnalyticsProPage user={user} api={api} notifyToast={notifyToast} />;
+    case '/judge-tour': return <JudgeTourPage api={api} notifyToast={notifyToast} />;
+    case '/iot-simulator': return <IoTSimulatorPage api={api} notifyToast={notifyToast} />;
+    case '/settings': return <SettingsPage lang={lang} setLang={setLang} langs={langs} user={user} notifyToast={notifyToast} api={api} />;
+    case '/forgot-password': return <AuthPage mode="forgot" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
+    case '/reset-password': return <AuthPage mode="reset" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
+    case '/register': return <AuthPage mode="register" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
+    case '/login': return <AuthPage mode="login" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
     case '/dashboard': return <Dashboard user={user} t={t} />;
     case '/farms': return <FarmPage user={user} />;
     case '/crops': return <CropPage />;
@@ -530,7 +860,7 @@ function RoutesView({ user, login, logout, setAuthMode, lang, t, demoMode }) {
     case '/tracking': return <TrackingPage />;
     case '/cold-storage': return <ColdStoragePage user={user} />;
     case '/transportation': return <TransportationPage />;
-    case '/accounts': return <AccountsPage user={user} logout={logout} />;
+    case '/accounts': return <AccountsPage user={user} logout={logout} demoMode={demoMode} publicConfig={publicConfig} />;
     case '/emergency': return <EmergencyPage />;
     case '/advanced': return <AdvancedPhasePage />;
     case '/advisories': return <AdvisoriesPage user={user} />;
@@ -589,7 +919,7 @@ function HomePage({ t }) {
           </div>
         </div>
         <div className="heroVisual">
-          <img src="/data/images/vegetables-real/tomato.jpg" alt="Fresh tomatoes" />
+          <img src={assetUrl('/data/images/vegetables-real/tomato.jpg')} alt="Fresh tomatoes" />
           <div className="floatcard">
             <Sprout />
             <span><b>Farm insights</b><small>Records, crops &amp; market</small></span>
@@ -621,10 +951,15 @@ function HomePage({ t }) {
 
 function AuthPage({ mode, setMode, login, demoMode }) {
   const nav = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'farmer', district: 'Hyderabad', privacyConsent: false });
+  const location = useLocation();
+  const initialResetToken = location.state?.resetToken || (window.location.hash.startsWith('#reset=') ? window.location.hash.slice(7) : '');
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'farmer', district: 'Hyderabad', privacyConsent: false, token: initialResetToken });
   const [msg, setMsg] = useState('');
   const [isErr, setIsErr] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (initialResetToken) window.history.replaceState(null, '', window.location.pathname);
+  }, [initialResetToken]);
   const change = e => setForm({ ...form, [e.target.name]: e.target.value });
 
   const submit = async e => {
@@ -635,6 +970,16 @@ function AuthPage({ mode, setMode, login, demoMode }) {
     try {
       if (mode === 'login') {
         await login({ email: form.email, password: form.password });
+      } else if (mode === 'forgot') {
+        const result = await api('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email: form.email }) });
+        const preview = result.previewToken ? ` Local review reset token: ${result.previewToken}` : '';
+        setMsg((result.message || 'If the address belongs to an active account, recovery instructions will be sent.') + preview);
+        setIsErr(false);
+      } else if (mode === 'reset') {
+        await api('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token: form.token, password: form.password }) });
+        setMsg('Password reset. Sign in with your new password.');
+        setIsErr(false);
+        setTimeout(() => { setMode && setMode('login'); nav('/login'); }, 1500);
       } else {
         await api('/auth/register', { method: 'POST', body: JSON.stringify(form) });
         setMsg('Account created! Redirecting to login…');
@@ -672,7 +1017,7 @@ function AuthPage({ mode, setMode, login, demoMode }) {
       </div>
       <form className="panel authform" onSubmit={submit}>
         <div className="eyebrow">SECURE ACCOUNT</div>
-        <h1>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+        <h1>{mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your account' : mode === 'forgot' ? 'Recover your account' : 'Set a new password'}</h1>
         {mode === 'register' && (
           <>
             <label>Full name<input name="name" required value={form.name} onChange={change} /></label>
@@ -681,8 +1026,6 @@ function AuthPage({ mode, setMode, login, demoMode }) {
               <select name="role" value={form.role} onChange={change}>
                 <option value="farmer">Farmer</option>
                 <option value="buyer">Buyer</option>
-                <option value="middleman">Middleman</option>
-                <option value="cold_storage">Cold Storage Operator</option>
               </select>
             </label>
             <label>District
@@ -692,11 +1035,16 @@ function AuthPage({ mode, setMode, login, demoMode }) {
             </label>
           </>
         )}
-        <label>Email address<input name="email" type="email" required value={form.email} onChange={change} /></label>
-        <label>Password<input name="password" type="password" minLength={10} required value={form.password} onChange={change} /></label>
-        {mode === 'register' && <label className="privacyConsent"><input name="privacyConsent" type="checkbox" required checked={form.privacyConsent} onChange={e => setForm({ ...form, privacyConsent: e.target.checked })} /> I have reviewed the <a href="/privacy.html" target="_blank" rel="noreferrer">privacy notice draft</a>. This acknowledgement is for local review only; obtain and publish the approved policy before production.</label>}
-        <button className="btn full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Login' : 'Register'}</button>
+        {mode !== 'reset' && <label>Email address<input name="email" type="email" required value={form.email} onChange={change} /></label>}
+        {mode === 'reset' && <label>One-time reset token<input name="token" required minLength={32} autoComplete="one-time-code" value={form.token} onChange={change} /></label>}
+        {mode !== 'forgot' && <label>Password<input name="password" type="password" minLength={mode === 'reset' ? 12 : 10} required value={form.password} onChange={change} /></label>}
+        {mode === 'register' && demoMode && <label className="privacyConsent"><input name="privacyConsent" type="checkbox" required checked={form.privacyConsent} onChange={e => setForm({ ...form, privacyConsent: e.target.checked })} /> I have reviewed the <a href="/privacy.html" target="_blank" rel="noreferrer">privacy notice draft</a>. This acknowledgement is for local review only; obtain and publish the approved policy before production.</label>}
+        {mode === 'register' && !demoMode && <p className="notice">Account registration is closed until the company has approved privacy terms and configured account recovery email.</p>}
+        <button className="btn full" disabled={busy || (mode === 'register' && !demoMode)}>{busy ? 'Please wait…' : mode === 'login' ? 'Login' : mode === 'register' ? 'Register' : mode === 'forgot' ? 'Send recovery instructions' : 'Reset password'}</button>
         {msg && <p className="feedback" style={{ color: isErr ? '#dc2626' : '#16834d' }}>{msg}</p>}
+        {mode === 'login' && <div className="auth-switch"><button type="button" onClick={() => { setMode && setMode('forgot'); nav('/forgot-password'); }}>Forgot your password?</button></div>}
+        {mode === 'forgot' && <div className="authLegal">A neutral response protects account privacy. Configure a company SMTP service for real reset delivery.</div>}
+        {mode === 'reset' && <div className="authLegal">Reset links expire after 30 minutes and may only be used once.</div>}
         {mode === 'login' && demoMode && (
           <div className="demo" role="note">
             <b>Company-review demo accounts only. Do not use for private or production data.</b>
@@ -711,6 +1059,8 @@ function AuthPage({ mode, setMode, login, demoMode }) {
             <div style={{ marginTop: '8px' }}>Local company-review access only. Never expose this demo instance to the public internet or store real data here.</div>
           </div>
         )}
+        {mode === 'forgot' && <div className="auth-switch">Enter your account email. If recovery email is unavailable, contact the company support address.</div>}
+        {mode === 'reset' && <div className="auth-switch">Reset links are one-time use and expire after 30 minutes. Use the secure token from the recovery email.</div>}
         <p className="authLegal">By using FarmPulse, review the <a href="/privacy.html">Privacy Notice</a> and <a href="/support.html">Support information</a>. Do not enter sensitive information in demo mode.</p>
         <div className="auth-switch">
           {mode === 'login' ? (
@@ -720,6 +1070,7 @@ function AuthPage({ mode, setMode, login, demoMode }) {
           )}
         </div>
       </form>
+      <p className="authLegal" style={{ textAlign: 'center', marginTop: '12px' }}><Link to="/operations">Service health and monitoring status</Link></p>
     </div>
   );
 }
@@ -888,7 +1239,7 @@ function Dashboard({ user, t }) {
         <div className="cataloggrid">
           {vegs.map(x => (
             <article className="catalogcard" key={x.id || x.name}>
-              <img src={'/data/' + x.image} alt={x.name} style={{ objectFit: 'cover' }} loading="lazy" />
+              <img src={assetUrl('/data/' + x.image)} alt={x.name} style={{ objectFit: 'cover' }} loading="lazy" />
               <div>
                 <b>{x.name}</b>
                 <small>₹40 / kg · Fresh</small>
@@ -903,7 +1254,7 @@ function Dashboard({ user, t }) {
         <div className="cataloggrid">
           {fruits.map(x => (
             <article className="catalogcard" key={x.id || x.name}>
-              <img src={'/data/' + x.image} alt={x.name} style={{ objectFit: 'cover' }} loading="lazy" />
+              <img src={assetUrl('/data/' + x.image)} alt={x.name} style={{ objectFit: 'cover' }} loading="lazy" />
               <div>
                 <b>{x.name}</b>
                 <small>₹90 / kg · Fresh</small>
@@ -1030,7 +1381,7 @@ function GenericCatalogPage({ title, category }) {
       <div className="cataloggrid">
         {filtered.map(x => (
           <div key={x.id || x.name} className="catalogcard">
-            <img src={'/data/' + x.image} alt={x.name} loading="lazy" />
+            <img src={assetUrl('/data/' + x.image)} alt={x.name} loading="lazy" />
             <div><b>{x.name}</b><small>{x.description}</small></div>
           </div>
         ))}
@@ -1316,6 +1667,12 @@ function PricesPage() {
   const [crop, setCrop] = useState('Tomato');
   const [liveMode, setLiveMode] = useState(false);
   const [note, setNote] = useState('');
+  const [comparison, setComparison] = useState(null);
+  const [alerts, setAlerts] = useState([]);
+  const [alertForm, setAlertForm] = useState({ crop: 'Tomato', district: 'Hyderabad', direction: 'above', targetPrice: 2500, phone: '' });
+
+  const loadAlerts = useCallback(() => api('/price-alerts').then(setAlerts).catch(() => {}), []);
+  useEffect(() => { loadAlerts(); }, [loadAlerts]);
 
   useEffect(() => {
     if (liveMode) {
@@ -1329,8 +1686,30 @@ function PricesPage() {
       api('/market/prices?' + params.toString())
         .then(d => { setPrices(d || []); setNote(''); })
         .catch(() => {});
+      if (dist !== 'All' && crop !== 'All') {
+        api(`/market/comparison?crop=${encodeURIComponent(crop)}&district=${encodeURIComponent(dist)}`)
+          .then(setComparison).catch(() => setComparison(null));
+      } else {
+        setComparison(null);
+      }
     }
   }, [dist, crop, liveMode]);
+
+  const syncMandi = async () => {
+    try {
+      const res = await api('/market/sync', { method: 'POST' });
+      notifyToast(`Synced ${res.synced ?? 0} Agmarknet records (${res.source || 'done'}).`);
+    } catch (e) { notifyToast(e.message, 'error'); }
+  };
+
+  const addAlert = async e => {
+    e.preventDefault();
+    try {
+      await api('/price-alerts', { method: 'POST', body: JSON.stringify({ ...alertForm, targetPrice: Number(alertForm.targetPrice) }) });
+      notifyToast('Price alert saved!');
+      loadAlerts();
+    } catch (err) { notifyToast(err.message, 'error'); }
+  };
 
   const chartData = useMemo(() => {
     const byMonth = new Map();
@@ -1351,11 +1730,14 @@ function PricesPage() {
     <>
       <Header
         title="Market price information"
-        sub="Browse all 33 Telangana districts, filter by crop, or try live Agmarknet feed."
+        sub="Browse all 33 Telangana districts, compare 7-day trends, sync Agmarknet, and set price alerts."
         action={
-          <button className={liveMode ? 'btn' : 'btn outline'} onClick={() => setLiveMode(!liveMode)}>
-            {liveMode ? 'Showing Live Feed (Switch to Local)' : 'Try Live Agmarknet API'}
-          </button>
+          <div className="actions">
+            <button className="btn outline" onClick={syncMandi}>Sync Agmarknet</button>
+            <button className={liveMode ? 'btn' : 'btn outline'} onClick={() => setLiveMode(!liveMode)}>
+              {liveMode ? 'Showing Live Feed (Switch to Local)' : 'Try Live Agmarknet API'}
+            </button>
+          </div>
         }
       />
       {note && <div className="notice">{note}</div>}
@@ -1376,6 +1758,13 @@ function PricesPage() {
           <span className="tag">{prices.length} records</span>
         </div>
       )}
+      {comparison?.latest && (
+        <div className="stats">
+          <Stat label="Latest Modal Price" value={money(comparison.latest.pricePerQuintal)} sub={`${comparison.crop} · ${comparison.district}`} />
+          <Stat label="7-Day Baseline" value={comparison.sevenDayAverage ? money(comparison.sevenDayAverage) : '—'} />
+          <Stat label="Trend vs 7-Day" value={comparison.changePct !== null ? `${comparison.changePct > 0 ? '+' : ''}${comparison.changePct}%` : '—'} />
+        </div>
+      )}
       <div className="panel">
         <h3>Average market price trend (₹ per quintal)</h3>
         <div className="chart tall">
@@ -1388,6 +1777,25 @@ function PricesPage() {
               <Line type="monotone" dataKey="pricePerQuintal" stroke="#12834d" strokeWidth={3} dot={{ r: 4 }} />
             </LineChart>
           </ResponsiveContainer>
+        </div>
+      </div>
+      <div className="twocol">
+        <form className="panel" onSubmit={addAlert}>
+          <h3>Price-Drop / Surge Alert</h3>
+          <div className="formgrid">
+            <label>Crop<select value={alertForm.crop} onChange={e => setAlertForm({ ...alertForm, crop: e.target.value })}>{['Tomato', 'Rice', 'Maize', 'Onion', 'Chilli', 'Cotton'].map(c => <option key={c}>{c}</option>)}</select></label>
+            <label>District<select value={alertForm.district} onChange={e => setAlertForm({ ...alertForm, district: e.target.value })}>{districtOptions.map(d => <option key={d}>{d}</option>)}</select></label>
+            <label>Notify when<select value={alertForm.direction} onChange={e => setAlertForm({ ...alertForm, direction: e.target.value })}><option value="above">Above target</option><option value="below">Below target</option></select></label>
+            <label>Target (₹/quintal)<input type="number" required value={alertForm.targetPrice} onChange={e => setAlertForm({ ...alertForm, targetPrice: e.target.value })} /></label>
+          </div>
+          <button className="btn">Save Price Alert</button>
+        </form>
+        <div className="panel">
+          <h3>Active Price Alerts</h3>
+          <DataTable
+            heads={['Crop', 'District', 'Condition', 'Target']}
+            rows={alerts.map(a => [a.crop, a.district, a.direction, money(a.targetPrice)])}
+          />
         </div>
       </div>
       <div className="panel">
@@ -1471,16 +1879,16 @@ function MarketPage({ user }) {
       <div className="marketgrid">
         {data.filter(x => x.cropName?.toLowerCase().includes(q.toLowerCase())).map(x => (
           <div key={x._id} className="panel product">
-            <img src="/data/images/vegetables-real/tomato.jpg" alt={x.cropName} style={{ objectFit: 'cover' }} />
+            <img src={assetUrl('/data/images/vegetables-real/tomato.jpg')} alt={x.cropName} style={{ objectFit: 'cover' }} />
             <div style={{ flex: 1 }}>
               <h3>{x.cropName}</h3>
               <b>{money(x.pricePerKg)} / kg</b>
               <p>{x.quantityKg} kg available · {x.district}</p>
-              <small>Farmer: {x.owner?.name || 'Farm owner'}</small>
+              <small>Farmer: {x.owner?.name || 'Farm owner'}{x.owner?.verifiedBadge ? ' · Verified' : ''}{x.owner?.ratingCount ? ` · ${Number(x.owner.ratingAvg).toFixed(1)}★ (${x.owner.ratingCount})` : ''}</small>
               <div className="orderrow" style={{ flexWrap: 'wrap' }}>
                 <input type="number" min="1" max={x.quantityKg} value={qty[x._id] || 1} onChange={e => setQty({ ...qty, [x._id]: e.target.value })} />
                 <button className="btn" onClick={() => order(x)}>Place order</button>
-                <button className="btn outline" onClick={() => { addToCartGlobal(x.cropName, 'Marketplace', x.pricePerKg); notifyToast(`Added ${x.cropName} to cart!`); }}>+ Cart</button>
+                <button className="btn outline" onClick={() => { addToCartGlobal(x.cropName, 'Marketplace', x.pricePerKg, x._id); notifyToast(`Added ${x.cropName} to cart!`); }}>+ Cart</button>
                 {(user?.role === 'admin' || x.owner?._id === user?.id) && (
                   <button className="smallbtn danger" onClick={() => delListing(x._id)}>Delete</button>
                 )}
@@ -1494,6 +1902,7 @@ function MarketPage({ user }) {
 }
 
 function InteractionPage({ user }) {
+  const currentUserId = String(user?.id || user?._id || '');
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState('');
   const [result, setResult] = useState(null);
@@ -1504,24 +1913,50 @@ function InteractionPage({ user }) {
   const [role, setRole] = useState(user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'Farmer');
   const [sender, setSender] = useState(user?.name || 'Farmer');
   const [text, setText] = useState('');
+  const [listings, setListings] = useState([]);
+  const [dealListing, setDealListing] = useState('');
+  const [dealRoom, setDealRoom] = useState('');
+  const [socket, setSocket] = useState(null);
+  const [offer, setOffer] = useState({ quantityKg: '', pricePerKg: '' });
+  const [offers, setOffers] = useState([]);
+  const loadOffers = useCallback(() => api('/offers').then(setOffers).catch(() => {}), []);
 
-  const loadChat = useCallback(() => api('/chat?room=general').then(setMsgs).catch(() => {}), []);
+  const loadChat = useCallback(() => api('/chat?room=' + encodeURIComponent(dealRoom || 'general')).then(setMsgs).catch(() => {}), [dealRoom]);
   const loadScans = useCallback(() => api('/disease/scans').then(setScans).catch(() => {}), []);
 
   useEffect(() => {
     loadChat();
     loadScans();
-    const id = setInterval(loadChat, 3000);
-    return () => clearInterval(id);
-  }, [loadChat, loadScans]);
+    loadOffers();
+    api('/listings').then(setListings).catch(() => {});
+  }, [loadChat, loadScans, loadOffers]);
+
+  useEffect(() => {
+    if (!dealRoom) return;
+    const client = io(API_ORIGIN || window.location.origin, { auth: { token: sessionStorage.getItem('fp_token') } });
+    client.emit('deal:join', dealRoom, response => { if (response?.error) notifyToast(response.error, 'error'); });
+    client.on('deal:message', message => setMsgs(current => current.some(x => x._id === message._id) ? current : [...current, message]));
+    setSocket(client);
+    return () => { client.disconnect(); setSocket(null); };
+  }, [dealRoom]);
+
+  const openDeal = async () => {
+    if (!dealListing) return;
+    try { const room = await api(`/deals/${dealListing}/room`, { method: 'POST', body: '{}' }); setDealRoom(room.room); }
+    catch (error) { notifyToast(error.message, 'error'); }
+  };
 
   const sendChat = async e => {
     e.preventDefault();
     if (!text.trim()) return;
     try {
-      await api('/chat', { method: 'POST', body: JSON.stringify({ sender, role, text, room: 'general' }) });
+      if (dealRoom && socket?.connected) {
+        await new Promise((resolve, reject) => socket.emit('deal:message', { room: dealRoom, text }, result => result?.error ? reject(new Error(result.error)) : resolve()));
+      } else {
+        await api('/chat', { method: 'POST', body: JSON.stringify({ text, room: dealRoom || 'general' }) });
+      }
       setText('');
-      loadChat();
+      if (!dealRoom) loadChat();
     } catch (err) {
       notifyToast(err.message, 'error');
     }
@@ -1549,7 +1984,7 @@ function InteractionPage({ user }) {
 
   return (
     <>
-      <Header title="Farmer–buyer interaction & live chat" sub="Private authenticated chat and image storage. Uploaded photos are not diagnosed; no disease result is produced." />
+      <Header title="Farmer–buyer interaction & live chat" sub="Shared deal rooms, offers, and plant image screening with officer escalation when the model is unavailable or uncertain." />
       <div className="twocol">
         <form className="panel" onSubmit={submit}>
           <Camera />
@@ -1567,7 +2002,7 @@ function InteractionPage({ user }) {
           />
           {preview && <img className="preview" src={preview} alt="Preview" />}
           <div style={{ marginTop: '10px' }}>
-            <button className="btn" disabled={busy}>{busy ? 'Uploading…' : 'Upload image for analysis'}</button>
+            <button className="btn" disabled={busy}>{busy ? 'Uploading…' : 'Screen leaf image and route for review'}</button>
           </div>
           {error && <p className="feedback" style={{ color: '#dc2626' }}>{error}</p>}
           {result && (
@@ -1579,12 +2014,21 @@ function InteractionPage({ user }) {
           )}
           {scans.length > 0 && (
             <div style={{ marginTop: '14px' }}>
-              <b style={{ fontSize: '12px' }}>Recent Uploaded Scans ({scans.length})</b>
+              <b style={{ fontSize: '12px' }}>Uploaded Photos ({scans.length})</b>
               <div className="scan-grid">
                 {scans.slice(0, 6).map(s => (
                   <div key={s._id} className="scan-card">
-                    <img src={s.imageUrl} alt={s.originalName} loading="lazy" />
-                    <div><b>{s.originalName}</b><br /><span>{new Date(s.createdAt).toLocaleDateString()}</span></div>
+                    <ProtectedImage src={s.imageUrl} alt={s.originalName} style={{ width: '100%', height: '110px', objectFit: 'cover' }} />
+                    <div>
+                      <b>{s.originalName}</b><br />
+                      <span>{new Date(s.createdAt).toLocaleDateString()} · {s.reviewStatus || 'pending-review'}</span>
+                      <div style={{ marginTop: '4px' }}>
+                        <button type="button" className="smallbtn danger" onClick={async () => {
+                          try { await api('/disease/scans/' + s._id, { method: 'DELETE' }); loadScans(); notifyToast('Photo deleted'); }
+                          catch (e) { notifyToast(e.message, 'error'); }
+                        }}>Delete</button>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1593,13 +2037,13 @@ function InteractionPage({ user }) {
         </form>
         <div className="panel">
           <MessageCircle />
-          <h3>Live Multi-Role Chat (Farmer · Buyer · Middleman)</h3>
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-            <input placeholder="Your name" value={sender} onChange={e => setSender(e.target.value)} style={{ flex: 1 }} />
-            <select value={role} onChange={e => setRole(e.target.value)}>
-              <option>Farmer</option><option>Buyer</option><option>Middleman</option><option>Officer</option>
-            </select>
+          <h3>Buyer–farmer deal room</h3>
+          <p style={{ fontSize: '11px', color: '#586b5e', marginTop: 0 }}>Posting as <b>{user?.name}</b> ({user?.role}). Sender identity is enforced by the server.</p>
+          <div className="formgrid" style={{ marginBottom: '10px' }}>
+            <label>{user?.role === 'farmer' ? 'Your listing with a buyer chat' : 'Open produce listing'}<select value={dealListing} onChange={e => setDealListing(e.target.value)}><option value="">Choose a listing</option>{listings.filter(x => x.status === 'Open' && (user?.role === 'farmer' ? String(x.owner?._id || x.owner) === currentUserId : String(x.owner?._id || x.owner) !== currentUserId)).map(x => <option key={x._id} value={x._id}>{x.cropName} · {x.district} · ₹{x.pricePerKg}/kg</option>)}</select></label>
+            <button type="button" className="btn outline" disabled={!dealListing} onClick={openDeal}>Open shared deal room</button>
           </div>
+          {dealRoom && <p className="notice">Realtime deal room connected · {dealRoom}</p>}
           <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '0.75rem', marginBottom: '0.5rem', background: '#f9fafb' }}>
             {msgs.length ? msgs.map(m => (
               <div key={m._id} style={{ marginBottom: '0.5rem', padding: '0.45rem 0.65rem', borderRadius: '6px', background: m.role === 'Farmer' ? '#e6f5ed' : m.role === 'Buyer' ? '#eff6ff' : '#fef3c7' }}>
@@ -1612,6 +2056,8 @@ function InteractionPage({ user }) {
             <input style={{ flex: 1 }} placeholder="Type a message…" value={text} onChange={e => setText(e.target.value)} />
             <button className="btn">Send</button>
           </form>
+          {dealRoom && <form className="formgrid" style={{ marginTop: '10px' }} onSubmit={async e => { e.preventDefault(); try { await api('/offers', { method: 'POST', body: JSON.stringify({ listing: dealListing, quantityKg: Number(offer.quantityKg), pricePerKg: Number(offer.pricePerKg) }) }); notifyToast('Offer sent'); setOffer({ quantityKg: '', pricePerKg: '' }); loadOffers(); } catch (error) { notifyToast(error.message, 'error'); } }}><label>Offer quantity (kg)<input type="number" min="1" value={offer.quantityKg} onChange={e => setOffer({ ...offer, quantityKg: e.target.value })} required /></label><label>Offer price per kg<input type="number" min="0.01" step="0.01" value={offer.pricePerKg} onChange={e => setOffer({ ...offer, pricePerKg: e.target.value })} required /></label><button className="btn">Send offer</button></form>}
+          {offers.filter(x => ['pending', 'countered'].includes(x.status)).length > 0 && <div style={{ marginTop: 12 }}><b>Open offers</b>{offers.filter(x => ['pending', 'countered'].includes(x.status)).slice(0, 10).map(x => { const madeByMe = String(x.proposedBy) === currentUserId; return <div key={x._id} className="notice" style={{ marginTop: 6 }}>{x.listing?.cropName || 'Produce'} · {x.quantityKg} kg × ₹{x.pricePerKg}/kg · from {madeByMe ? 'you' : x.buyer?.name || x.farmer?.name || 'partner'}{!madeByMe && <button type="button" className="smallbtn" style={{ marginLeft: 8 }} onClick={async () => { try { const done = await api(`/offers/${x._id}/respond`, { method: 'POST', body: JSON.stringify({ action: 'accept' }) }); notifyToast(`Accepted; order ${String(done.order._id).slice(-6)} created`); loadOffers(); } catch (error) { notifyToast(error.message, 'error'); } }}>Accept → Create order</button>}</div>; })}</div>}
           <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem' }}>
             <Link className="btn outline" to="/marketplace">Open marketplace</Link>
             <Link className="btn outline" to="/tracking">Track orders</Link>
@@ -1624,39 +2070,77 @@ function InteractionPage({ user }) {
 
 function OrdersPage() {
   const [data, , reload] = useLoad('/orders');
+  const [ratings, setRatings] = useState({});
+  const [reviewOrder, setReviewOrder] = useState(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+
   const update = async (id, status) => {
     try {
       await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status }) });
       reload();
       notifyToast(`Order marked ${status}`);
-    } catch (e) {
-      notifyToast(e.message, 'error');
-    }
+    } catch (e) { notifyToast(e.message, 'error'); }
   };
+
+  const downloadInvoice = async id => {
+    try {
+      await downloadAuthorizedFile(`/orders/${id}/invoice.pdf`, `farmpulse-invoice-${String(id).slice(-6).toUpperCase()}.pdf`);
+      notifyToast('GST invoice PDF downloaded.');
+    } catch (e) { notifyToast(e.message, 'error'); }
+  };
+
+  const submitReview = async e => {
+    e.preventDefault();
+    if (!reviewOrder) return;
+    try {
+      await api(`/orders/${reviewOrder}/reviews`, { method: 'POST', body: JSON.stringify({ rating: Number(rating), comment }) });
+      notifyToast('Review submitted!');
+      setReviewOrder(null); setComment(''); setRating(5);
+    } catch (err) { notifyToast(err.message, 'error'); }
+  };
+
   return (
     <>
       <Header
         title="Orders"
-        sub="Review orders and update fulfillment status. Use Order Tracking for live delivery progress."
+        sub="Manage order fulfillment, download GST PDF invoices, and rate completed orders."
         action={<div className="actions"><Link className="btn" to="/marketplace">+ New Order</Link><Link className="btn outline" to="/tracking">Live Tracking →</Link></div>}
       />
       <div className="panel">
         <DataTable
-          heads={['Order', 'Produce', 'Quantity', 'Buyer', 'Farmer', 'Status', 'Action', 'Track']}
+          heads={['Order', 'Produce', 'Qty', 'Buyer', 'Farmer', 'Status', 'Payment', 'Actions']}
           rows={(data || []).map(x => [
             String(x._id).slice(-6).toUpperCase(),
             x.listing?.cropName || 'Produce',
             x.quantityKg + ' kg',
             x.buyer?.name || '—',
             x.farmer?.name || '—',
-            x.status,
-            <select key={x._id} value={x.status} onChange={e => update(x._id, e.target.value)}>
+            <div key={x._id}><select value={x.status} onChange={e => update(x._id, e.target.value)}>
               <option>Pending</option><option>Accepted</option><option>Rejected</option><option>Completed</option>
-            </select>,
-            <Link key={'t-' + x._id} className="smallbtn" to="/tracking">Track →</Link>
+            </select>{x.status === 'Completed' && <div style={{ marginTop: 4 }}><select aria-label="Rating" value={ratings[x._id] || 5} onChange={e => setRatings({ ...ratings, [x._id]: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} star{n > 1 ? 's' : ''}</option>)}</select><button className="smallbtn" onClick={async () => { try { await api(`/orders/${x._id}/reviews`, { method: 'POST', body: JSON.stringify({ rating: ratings[x._id] || 5 }) }); notifyToast('Review saved'); } catch (error) { notifyToast(error.message, 'error'); } }}>Submit review</button></div>}</div>,
+            x.paymentStatus || 'unpaid',
+            <div key={'a-' + x._id} style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+              <button className="smallbtn" onClick={() => downloadInvoice(x._id)}>Invoice PDF</button>
+              {x.status === 'Completed' && <button className="smallbtn" onClick={() => setReviewOrder(x._id)}>Rate</button>}
+              <Link className="smallbtn" to="/tracking">Track</Link>
+            </div>
           ])}
         />
       </div>
+      {reviewOrder && (
+        <form className="panel" onSubmit={submitReview}>
+          <h3>Rate Completed Order #{String(reviewOrder).slice(-6).toUpperCase()}</h3>
+          <div className="formgrid">
+            <label>Rating (1–5)<select value={rating} onChange={e => setRating(e.target.value)}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}</select></label>
+            <label>Comment<input placeholder="Quality, packaging, timeliness…" value={comment} onChange={e => setComment(e.target.value)} /></label>
+          </div>
+          <div className="actions">
+            <button className="btn">Submit Review</button>
+            <button type="button" className="btn outline" onClick={() => setReviewOrder(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
     </>
   );
 }
@@ -1708,13 +2192,32 @@ function AdvisoriesPage({ user }) {
 
 function OfficerPage() {
   const [stats, setStats] = useState(null);
+  const [uploads, setUploads] = useState([]);
+  const [reviewNotes, setReviewNotes] = useState({});
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [district, setDistrict] = useState('All');
   const [crop, setCrop] = useState('All crops');
   const [msg, setMsg] = useState('');
 
-  useEffect(() => { api('/admin/stats').then(setStats).catch(e => setMsg(e.message)); }, []);
+  const loadUploads = useCallback(() => api('/disease/scans').then(setUploads).catch(() => {}), []);
+  useEffect(() => {
+    api('/admin/stats').then(setStats).catch(e => setMsg(e.message));
+    loadUploads();
+  }, [loadUploads]);
+
+  const reviewUpload = async (id, reviewStatus) => {
+    try {
+      await api('/disease/scans/' + id + '/review', { method: 'PATCH', body: JSON.stringify({ reviewStatus, reviewNote: reviewNotes[id] || '' }) });
+      loadUploads();
+      notifyToast(`Upload marked ${reviewStatus}`);
+    } catch (e) { notifyToast(e.message, 'error'); }
+  };
+
+  const deleteUpload = async id => {
+    try { await api('/disease/scans/' + id, { method: 'DELETE' }); loadUploads(); notifyToast('Upload removed'); }
+    catch (e) { notifyToast(e.message, 'error'); }
+  };
 
   const publish = async e => {
     e.preventDefault();
@@ -1732,13 +2235,13 @@ function OfficerPage() {
 
   return (
     <>
-      <Header title="Agricultural officer dashboard" sub="Monitor platform reach and publish district-level advisories." />
+      <Header title="Agricultural officer dashboard" sub="Monitor platform reach, publish advisories, and review uploaded crop photos." />
       <div className="stats">
         <Stat label="Farmers" value={stats?.farmers} />
         <Stat label="Buyers" value={stats?.buyers} />
         <Stat label="Farms" value={stats?.farms} />
         <Stat label="Advisories" value={stats?.advisories} />
-        <Stat label="Orders" value={stats?.orders} />
+        <Stat label="Pending Photos" value={stats?.pendingUploads ?? 0} />
         <Stat label="Telangana districts" value="33" />
       </div>
       <form className="panel" onSubmit={publish}>
@@ -1756,13 +2259,47 @@ function OfficerPage() {
         <button className="btn">Publish advisory</button>
         {msg && <p className="feedback">{msg}</p>}
       </form>
+      <div className="panel">
+        <h3>Uploaded Image Review Queue ({uploads.length})</h3>
+        {uploads.length ? (
+          <div className="scan-grid">
+            {uploads.map(u => (
+              <div key={u._id} className="scan-card">
+                <ProtectedImage src={u.imageUrl} alt={u.originalName} style={{ width: '100%', height: '130px', objectFit: 'cover' }} />
+                <div>
+                  <b>{u.originalName}</b><br />
+                  <span>Status: <b>{u.reviewStatus || 'pending-review'}</b></span><br />
+                  <span>{u.owner?.name || 'User'} · {new Date(u.createdAt).toLocaleDateString()}</span>
+                  <input
+                    placeholder="Review note…"
+                    value={reviewNotes[u._id] ?? u.reviewNote ?? ''}
+                    onChange={e => setReviewNotes(p => ({ ...p, [u._id]: e.target.value }))}
+                    style={{ width: '100%', margin: '6px 0', padding: '5px', fontSize: '10px' }}
+                  />
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                    <button type="button" className="smallbtn" onClick={() => reviewUpload(u._id, 'approved')}>Approve</button>
+                    <button type="button" className="smallbtn" onClick={() => reviewUpload(u._id, 'flagged')}>Flag</button>
+                    <button type="button" className="smallbtn danger" onClick={() => deleteUpload(u._id)}>Delete</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : <p className="empty">No uploaded images awaiting review.</p>}
+      </div>
     </>
   );
 }
 
 function AdminPage() {
   const [data, , reload] = useLoad('/admin/users');
+  const [payments, , reloadPayments] = useLoad('/payments/transactions');
   const [msg, setMsg] = useState('');
+  const [payoutRefs, setPayoutRefs] = useState({});
+  const reviewKyc = async (u, status) => {
+    try { await api(`/admin/users/${u._id}/kyc`, { method: 'PATCH', body: JSON.stringify({ status }) }); reload(); notifyToast(`KYC ${status}`); }
+    catch (error) { setMsg(error.message); notifyToast(error.message, 'error'); }
+  };
   const toggle = async u => {
     try {
       await api('/admin/users/' + u._id + '/active', { method: 'PATCH', body: JSON.stringify({ active: !u.active }) });
@@ -1785,13 +2322,18 @@ function AdminPage() {
       <div className="panel">
         <h3>User management</h3>
         <DataTable
-          heads={['Name', 'Email', 'Role', 'District', 'Status', 'Action']}
+          heads={['Name', 'Email', 'Role', 'District', 'Phone/KYC', 'Status', 'Action']}
           rows={(data || []).map(x => [
-            x.name, x.email, x.role, x.district, x.active ? 'Active' : 'Disabled',
-            <button key={x._id} className="smallbtn" onClick={() => toggle(x)}>{x.active ? 'Disable' : 'Enable'}</button>
+            x.name, x.email, x.role, x.district, `${x.phoneVerified ? 'OTP ✓' : 'OTP —'} / ${x.kycStatus || 'unverified'}`, x.active ? 'Active' : 'Disabled',
+            <div key={x._id} className="actions"><button className="smallbtn" onClick={() => toggle(x)}>{x.active ? 'Disable' : 'Enable'}</button>{x.kycStatus === 'pending' && <button className="smallbtn" onClick={() => reviewKyc(x, 'verified')}>Verify KYC</button>}</div>
           ])}
         />
         {msg && <p className="feedback">{msg}</p>}
+      </div>
+      <div className="panel">
+        <h3>Payment, refund &amp; payout register</h3>
+        <p>Payout status is recorded here. Mark paid only after you verify the external bank transfer.</p>
+        <DataTable heads={['Transaction', 'Amount', 'Provider', 'Payment', 'Payout', 'Reference / action']} rows={(payments || []).map(tx => [String(tx._id).slice(-8), money(tx.amountInr), tx.provider, tx.status, tx.payoutStatus, <div key={tx._id}><input aria-label="Payout reference" placeholder="Bank transfer reference" value={payoutRefs[tx._id] || ''} onChange={e => setPayoutRefs({ ...payoutRefs, [tx._id]: e.target.value })} />{tx.status === 'escrow_held' && <button className="smallbtn" onClick={async () => { try { await api(`/payments/${tx._id}/payout`, { method: 'PATCH', body: JSON.stringify({ status: 'paid', payoutRef: payoutRefs[tx._id] || '' }) }); reloadPayments(); notifyToast('Payout marked paid'); } catch (error) { notifyToast(error.message, 'error'); } }}>Mark payout paid</button>}{tx.status === 'escrow_held' && <button className="smallbtn danger" onClick={async () => { try { await api(`/payments/${tx._id}/refund`, { method: 'POST', body: JSON.stringify({ reason: 'Admin refund' }) }); reloadPayments(); notifyToast('Refund submitted'); } catch (error) { notifyToast(error.message, 'error'); } }}>Refund</button>}</div>])} />
       </div>
     </>
   );
@@ -1831,7 +2373,7 @@ function CatalogPage() {
           <div className="cataloggrid">
             {filtered.map(x => (
               <article className="catalogcard" key={x.id || x.name}>
-                <img src={'/data/' + x.image} alt={x.name} style={{ objectFit: 'cover' }} loading="lazy" />
+                <img src={assetUrl('/data/' + x.image)} alt={x.name} style={{ objectFit: 'cover' }} loading="lazy" />
                 <div>
                   <b>{x.name}</b>
                   <small>{x.category || 'Agriculture produce'}</small>
@@ -1879,7 +2421,7 @@ function InputsPage() {
         <div className="featuregrid">
           {filtered.map(x => (
             <article className="feature" key={x.id || x.name}>
-              {x.image && <img src={'/data/' + x.image} alt={x.name} style={{ width: '100%', height: '100px', objectFit: 'cover', borderRadius: '8px', marginBottom: '8px' }} loading="lazy" />}
+              {x.image && <img src={assetUrl('/data/' + x.image)} alt={x.name} style={{ width: '100%', height: '100px', objectFit: 'cover', borderRadius: '8px', marginBottom: '8px' }} loading="lazy" />}
               <span className="tag">{x.category || category}</span>
               <h3>{x.name}</h3>
               <p>{x.description}</p>
@@ -1941,7 +2483,7 @@ function SoilLibraryPage() {
         <div className="cataloggrid">
           {realSoils.map(([name, file]) => (
             <article className="catalogcard" key={file}>
-              <img src={'/data/images/soils-real/' + file} alt={name} style={{ objectFit: 'cover' }} loading="lazy" />
+              <img src={assetUrl('/data/images/soils-real/' + file)} alt={name} style={{ objectFit: 'cover' }} loading="lazy" />
               <div>
                 <b>{name}</b>
                 <small>Soil Types Dataset</small>
@@ -2368,6 +2910,24 @@ function TransportationPage() {
   const load = useCallback(() => api('/transportation').then(setRecords).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
 
+  const sendGps = id => {
+    if (!navigator.geolocation) { notifyToast('Geolocation not supported.', 'error'); return; }
+    navigator.geolocation.getCurrentPosition(async pos => {
+      try {
+        await api(`/transportation/${id}/gps`, { method: 'POST', body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude, speedKmh: 0 }) });
+        load();
+        notifyToast('Live GPS location updated!');
+      } catch (err) { notifyToast(err.message, 'error'); }
+    }, () => notifyToast('Allow location permission to send live GPS.', 'info'));
+  };
+
+  const downloadWaybill = async (id, batch) => {
+    try {
+      await downloadAuthorizedFile(`/transportation/${id}/waybill.pdf`, `waybill-${batch || id}.pdf`);
+      notifyToast('Waybill PDF downloaded.');
+    } catch (err) { notifyToast(err.message, 'error'); }
+  };
+
   const save = async e => {
     e.preventDefault();
     try {
@@ -2422,13 +2982,18 @@ function TransportationPage() {
       <div className="panel">
         <h3>Shipments (MongoDB)</h3>
         <DataTable
-          heads={['Batch', 'Vehicle', 'Route', 'Driver', 'Status', 'Action']}
+          heads={['Batch', 'Vehicle', 'Route', 'GPS', 'Status', 'Action']}
           rows={records.map(x => [
-            x.batch, x.vehicle, `${x.from} → ${x.to}`, x.driver || '—',
+            x.batch, x.vehicle, `${x.from} → ${x.to}`,
+            Number.isFinite(x.currentLat) ? `${x.currentLat.toFixed(3)}, ${x.currentLng.toFixed(3)}` : 'Not sent',
             <select key={x._id} value={x.status} onChange={e => updateStatus(x._id, e.target.value)}>
               <option>Scheduled</option><option>In transit</option><option>Delivered</option><option>Delayed</option>
             </select>,
-            <button key={'d-' + x._id} className="smallbtn danger" onClick={() => del(x._id)}>Delete</button>
+            <div key={'a-' + x._id} style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+              <button className="smallbtn" onClick={() => sendGps(x._id)}>Send GPS</button>
+              <button className="smallbtn" onClick={() => downloadWaybill(x._id, x.batch)}>Waybill PDF</button>
+              <button className="smallbtn danger" onClick={() => del(x._id)}>Delete</button>
+            </div>
           ])}
         />
       </div>
@@ -2443,8 +3008,7 @@ function TrackingPage() {
   const [data] = useLoad('/orders');
   const [q, setQ] = useState('');
   const [alerts, setAlerts] = useState([]);
-  const [smsPhone, setSmsPhone] = useState('');
-  const [channels, setChannels] = useState({ sms: true, push: true, whatsapp: false });
+  const [channels] = useState({ sms: true, push: true, whatsapp: false });
 
   const loadAlerts = useCallback(() => api('/alerts/sms').then(setAlerts).catch(() => {}), []);
   useEffect(() => { loadAlerts(); }, [loadAlerts]);
@@ -2459,7 +3023,7 @@ function TrackingPage() {
     const ch = Object.keys(channels).filter(k => channels[k]).join(', ') || 'sms';
     const message = `Order ${orderId}: ${statusText}. ETA within 24 hrs.`;
     try {
-      const res = await api('/alerts/sms', { method: 'POST', body: JSON.stringify({ order: orderId, phone: smsPhone || 'Registered mobile', channels: ch, message }) });
+      const res = await api('/alerts/sms', { method: 'POST', body: JSON.stringify({ order: orderId, phone: '', channels: ch, message }) });
       loadAlerts();
       notifyToast(res.note || 'Alert logged to MongoDB!');
     } catch (e) {
@@ -2510,14 +3074,7 @@ function TrackingPage() {
       <div className="twocol">
         <div className="panel">
           <h3><Bell size={18} style={{ verticalAlign: 'middle' }} /> Demo alert log · no SMS is sent</h3>
-          <div className="formgrid">
-            <label>Mobile Number<input placeholder="+91 98765 43210" value={smsPhone} onChange={e => setSmsPhone(e.target.value)} /></label>
-          </div>
-          <div style={{ display: 'flex', gap: '1rem', margin: '0.75rem 0', flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><input type="checkbox" checked={channels.sms} onChange={e => setChannels({ ...channels, sms: e.target.checked })} /> SMS</label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><input type="checkbox" checked={channels.push} onChange={e => setChannels({ ...channels, push: e.target.checked })} /> Push</label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><input type="checkbox" checked={channels.whatsapp} onChange={e => setChannels({ ...channels, whatsapp: e.target.checked })} /> WhatsApp</label>
-          </div>
+          <p className="notice">SMS, push, and WhatsApp providers are not connected. This action only writes a demo activity record and sends nothing.</p>
           <button className="btn" onClick={() => sendAlert(orders[0] ? String(orders[0]._id).slice(-8).toUpperCase() : 'DEMO-101', 'Out for Delivery')}>Log demo alert · not sent</button>
         </div>
         <div className="panel">
@@ -2540,7 +3097,36 @@ function TrackingPage() {
   );
 }
 
-function AccountsPage({ logout }) {
+function AccountsPage({ user, logout, demoMode, publicConfig }) {
+  const [profile, setProfile] = useState(null);
+  const [kycForm, setKycForm] = useState({ kycDocType: 'Aadhaar / Voter Ref', kycDocRef: '', gstin: '' });
+  const [phoneInput, setPhoneInput] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
+  const [pwMsg, setPwMsg] = useState('');
+  const [delPwd, setDelPwd] = useState('');
+  const [delConfirm, setDelConfirm] = useState('');
+
+  const loadProfile = useCallback(() => api('/auth/me').then(p => {
+    setProfile(p);
+    setPhoneInput(p.phone || '');
+    setKycForm({ kycDocType: p.kycDocType || 'Aadhaar / Voter Ref', kycDocRef: p.kycDocRef || '', gstin: p.gstin || '' });
+  }).catch(() => {}), []);
+  useEffect(() => { loadProfile(); }, [loadProfile]);
+
+  const sendOtp = async () => {
+    try { await api('/auth/phone/send-otp', { method: 'POST', body: JSON.stringify({ phone: phoneInput }) }); notifyToast('OTP sent to your mobile!'); }
+    catch (err) { notifyToast(err.message, 'error'); }
+  };
+  const verifyOtp = async () => {
+    try { await api('/auth/phone/verify-otp', { method: 'POST', body: JSON.stringify({ code: otpCode }) }); setOtpCode(''); loadProfile(); notifyToast('Phone verified!'); }
+    catch (err) { notifyToast(err.message, 'error'); }
+  };
+  const submitKyc = async e => {
+    e.preventDefault();
+    try { await api('/auth/profile', { method: 'PATCH', body: JSON.stringify(kycForm) }); loadProfile(); notifyToast('KYC details submitted for review.'); }
+    catch (err) { notifyToast(err.message, 'error'); }
+  };
   const roles = [
     ['Farmer', 'Creates farms/crops, manages production and fulfils orders'],
     ['Buyer', 'Browses marketplace, places orders and tracks delivery'],
@@ -2549,28 +3135,101 @@ function AccountsPage({ logout }) {
     ['Cold-Storage Operator', 'Receives, stores and releases produce batches'],
     ['Administrator', 'Manages users, roles and platform access']
   ];
+  const changePassword = async e => {
+    e.preventDefault();
+    setPwMsg('');
+    try {
+      const res = await api('/auth/change-password', { method: 'POST', body: JSON.stringify(pwForm) });
+      if (res.token) sessionStorage.setItem('fp_token', res.token);
+      setPwForm({ currentPassword: '', newPassword: '' });
+      setPwMsg(res.message);
+      notifyToast('Password updated!');
+    } catch (err) {
+      setPwMsg(err.message);
+      notifyToast(err.message, 'error');
+    }
+  };
+  const exportData = async () => {
+    try {
+      const data = await api('/auth/me/export');
+      downloadText('farmpulse-my-data-export.json', JSON.stringify(data, null, 2));
+      notifyToast('Personal data export downloaded.');
+    } catch (err) { notifyToast(err.message, 'error'); }
+  };
+  const deleteAccount = async e => {
+    e.preventDefault();
+    if (delConfirm !== 'DELETE') { notifyToast('Type DELETE to confirm account removal.', 'error'); return; }
+    try {
+      await api('/auth/delete-account', { method: 'DELETE', body: JSON.stringify(delPwd ? { password: delPwd } : {}) });
+      notifyToast('Account and linked app records deleted.', 'info');
+      logout();
+    } catch (err) { notifyToast(err.message, 'error'); }
+  };
   return (
     <>
-      <Header eyebrow="STAKEHOLDER MANAGEMENT" title="Accounts" sub="Platform roles and account responsibilities." />
+      <Header eyebrow="STAKEHOLDER MANAGEMENT" title="Accounts & Privacy Controls" sub="Platform roles, password security, data export, and account deletion." />
       <div className="featuregrid">
         {roles.map(([role, description]) => (
           <div className="feature" key={role}><Users /><h3>{role}</h3><p>{description}</p></div>
         ))}
       </div>
+      <div className="twocol">
+        <div className="panel">
+          <h3>Phone OTP Verification {profile?.phoneVerified && <span className="tag" style={{ background: '#e6f5ed', color: '#0d5f37' }}>✓ Verified</span>}</h3>
+          <div className="formgrid">
+            <label>Mobile Number (+91...)<input placeholder="+919876543210" value={phoneInput} onChange={e => setPhoneInput(e.target.value)} /></label>
+            <label>6-digit OTP<input placeholder="123456" value={otpCode} onChange={e => setOtpCode(e.target.value)} /></label>
+          </div>
+          <div className="actions">
+            <button type="button" className="btn outline" onClick={sendOtp}>Send OTP</button>
+            <button type="button" className="btn" onClick={verifyOtp}>Verify OTP</button>
+          </div>
+        </div>
+        <form className="panel" onSubmit={submitKyc}>
+          <h3>KYC &amp; GSTIN {profile?.verifiedBadge && <span className="tag" style={{ background: '#e6f5ed', color: '#0d5f37' }}>✓ Verified Badge</span>}</h3>
+          <p style={{ fontSize: '12px', marginTop: 0 }}>Status: <b>{profile?.kycStatus || 'unverified'}</b>{profile?.ratingCount > 0 ? ` · Rating: ${profile.ratingAvg}★ (${profile.ratingCount})` : ''}</p>
+          <div className="formgrid">
+            <label>Document Type<select value={kycForm.kycDocType} onChange={e => setKycForm({ ...kycForm, kycDocType: e.target.value })}><option>Aadhaar / Voter Ref</option><option>Mandi License</option><option>Trade License</option><option>PAN</option></select></label>
+            <label>Document Reference<input value={kycForm.kycDocRef} onChange={e => setKycForm({ ...kycForm, kycDocRef: e.target.value })} /></label>
+            <label>GSTIN (Optional, 15 chars)<input value={kycForm.gstin} onChange={e => setKycForm({ ...kycForm, gstin: e.target.value })} /></label>
+          </div>
+          <button className="btn">Submit KYC</button>
+        </form>
+      </div>
+      <div className="twocol">
+        <form className="panel" onSubmit={changePassword}>
+          <h3>Change password</h3>
+          <div className="formgrid">
+            <label>Current password<input type="password" required value={pwForm.currentPassword} onChange={e => setPwForm({ ...pwForm, currentPassword: e.target.value })} /></label>
+            <label>New password (10+ chars)<input type="password" minLength={10} required value={pwForm.newPassword} onChange={e => setPwForm({ ...pwForm, newPassword: e.target.value })} /></label>
+          </div>
+          <button className="btn">Update password</button>
+          {pwMsg && <p className="feedback">{pwMsg}</p>}
+        </form>
+        <div className="panel">
+          <h3>Data portability &amp; retention</h3>
+          <p>Download a JSON copy of your profile and linked FarmPulse records. Retention target: <b>{publicConfig?.dataRetentionDays || 365} days</b>.</p>
+          <p style={{ fontSize: '12px' }}>Support: <b>{publicConfig?.supportEmail || 'Configure SUPPORT_EMAIL'}</b></p>
+          <div className="actions">
+            <button type="button" className="btn outline" onClick={exportData}><Download size={15} /> Export my data (JSON)</button>
+            <a className="btn outline" href={publicConfig?.privacyUrl || '/privacy.html'}>Privacy notice</a>
+          </div>
+        </div>
+      </div>
       <div className="panel">
         <h3>Account access</h3>
-        <p>Demo accounts are seeded for all 6 stakeholder roles. Admins can enable or disable user accounts in Admin Dashboard.</p>
-        <Link className="btn" to="/admin">Open account management</Link>
+        <p>{demoMode ? 'Isolated review mode: demo roles are enabled for local evaluation only.' : 'Production mode: shared demo access is disabled. Provision private staff accounts via CLI.'}</p>
+        {user?.role === 'admin' && <Link className="btn" to="/admin">Open account management</Link>}
       </div>
-      <div className="panel deletionPanel">
+      <form className="panel deletionPanel" onSubmit={deleteAccount}>
         <h3>Delete your account and app data</h3>
-        <p>This permanently removes your account and linked FarmPulse records. Backup retention is controlled separately by the service owner.</p>
-        <button className="btn dangerAction" onClick={async () => {
-          if (!window.confirm('Permanently delete your FarmPulse account and linked records? This cannot be undone.')) return;
-          try { await api('/auth/delete-account', { method: 'DELETE' }); notifyToast('Account and linked app records deleted.', 'info'); logout(); }
-          catch (e) { notifyToast(e.message, 'error'); }
-        }}>Permanently delete my account</button>
-      </div>
+        <p>This permanently deletes your account, farm/crop records, and uploaded photos. Encrypted backups follow the separate retention schedule.</p>
+        <div className="formgrid">
+          <label>Confirm password {demoMode ? '(optional in demo)' : '(required)'}<input type="password" required={!demoMode} value={delPwd} onChange={e => setDelPwd(e.target.value)} /></label>
+          <label>Type DELETE to confirm<input required placeholder="DELETE" value={delConfirm} onChange={e => setDelConfirm(e.target.value)} /></label>
+        </div>
+        <button className="btn dangerAction" type="submit">Permanently delete my account</button>
+      </form>
     </>
   );
 }
@@ -2578,16 +3237,18 @@ function AccountsPage({ logout }) {
 function AdvancedPhasePage() {
   const [status] = useLoad('/advanced/status');
   const items = [
-    ['22 Separate Crop Lifecycle Pages + Progress Bar', 'Completed', 'MongoDB API (/api/lifecycle) with status updates'],
+    ['22 Separate Crop Lifecycle Pages + Progress Bar', 'Completed', 'MongoDB API (/api/lifecycle) with owner-isolated CRUD'],
     ['Cold Storage & Transportation Pages', 'Completed', 'MongoDB API (/api/cold-storage, /api/transportation)'],
-    ['Separate Orders & Tracking + SMS Alert Log', 'Completed', '6-stage timeline, GPS map, and /api/alerts/sms'],
-    ['Database Connectivity Mode', status?.dbMode || 'Checking…', 'Auto-fallback: Atlas → Local MongoDB (127.0.0.1:27017)'],
-    ['Crop Recommendation ML API (FastAPI)', status?.mlCropApi ? 'Connected' : 'Offline', 'ml/api.py (RandomForest) integrated into /api/suggest'],
+    ['Separate Orders & Tracking', 'Completed', '6-stage timeline, GPS link, demo-only alert log'],
+    ['Database Connectivity Mode', status?.dbMode || 'Checking…', 'Production requires explicit MONGODB_URI (no silent local fallback)'],
+    ['Crop Recommendation ML API (FastAPI)', status?.mlCropApi ? 'Connected' : 'Offline', 'ml/api.py (sample-trained RandomForest model)'],
     ['Live Weather & Irrigation API (Open-Meteo)', 'Active', 'GET /api/weather with Telangana district selector'],
-    ['Live SMS Gateway (Twilio / MSG91)', status?.smsGateway ? 'Connected' : 'API Ready', 'Add TWILIO_* or MSG91_AUTH_KEY in server/.env'],
-    ['Live Mandi Price API (data.gov.in)', status?.liveMandiApi ? 'Connected' : 'API Ready', 'GET /api/market/live-prices with MongoDB fallback'],
-    ['Multi-role Live Chat', 'Completed', 'MongoDB chat (Farmer, Buyer, Middleman, Officer)'],
-    ['Leaf Image Upload & Scan History', 'Completed', 'Multer upload + GET /api/disease/scans history gallery']
+    ['Live SMS Gateway (Twilio / MSG91)', status?.smsStatus || 'Checking', 'Provider-backed SMS/WhatsApp and FCM adapters; configure server credentials'],
+    ['Online Payment Gateway', status?.paymentsStatus || 'Checking', 'Razorpay / UPI and Stripe Checkout with verified webhooks'],
+    ['AI Disease Diagnosis', status?.diseaseStatus || 'Checking', 'Licensed vision provider, confidence threshold, and officer escalation'],
+    ['Live Mandi Price API (data.gov.in)', status?.liveMandiApi ? 'Key configured' : 'Fallback data', 'GET /api/market/live-prices with MongoDB fallback'],
+    ['Private Authenticated Chat', 'Completed', 'Server-enforced sender/role identity'],
+    ['Leaf Image Upload & Moderation Queue', 'Completed', 'Magic-byte validation + auth-only serving + officer review']
   ];
   return (
     <>
@@ -2705,9 +3366,10 @@ function ReportsPage() {
 
 function CartPage() {
   const [cart, setCart] = useState(getCartItems);
-  const [payMethod, setPayMethod] = useState('UPI');
-  const [upiId, setUpiId] = useState('');
+  const [payMethod, setPayMethod] = useState('razorpay');
+  const [upiId] = useState('');
   const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const persist = next => {
     setCart(next);
@@ -2719,21 +3381,35 @@ function CartPage() {
   const chgQty = (id, d) => persist(cart.map(x => x.id === id ? { ...x, qty: Math.max(1, (x.qty || 1) + d) } : x));
   const remove = id => persist(cart.filter(x => x.id !== id));
 
-  const checkout = () => {
-    if (!cart.length) return;
-    const orderId = 'DEMO-' + Date.now().toString().slice(-6);
-    const text = cart.map(x => `${x.name} x${x.qty} = Rs.${x.price * x.qty}`).join('\n');
-    downloadText(`demo-order-${orderId}.txt`, `FarmPulse Demo Order\nOrder ID: ${orderId}\nSelected option: ${payMethod}${payMethod === 'UPI' ? ` (${upiId})` : ''}\n\n${text}\n\nDisplayed total: Rs.${total}\nDEMO ONLY — no payment was processed and no order was placed.`);
-    setMsg(`Demo receipt ${orderId} downloaded. No payment was processed and no order was placed.`);
-    notifyToast('Demo receipt downloaded; no payment was processed.', 'info');
+
+  const startCheckout = async () => {
+    if (!cart.length || busy) return;
+    if (cart.length !== 1 || !cart[0].listingId) return setMsg('Real checkout needs one produce listing added from Buyer Marketplace. Catalog items are not marketplace orders.');
+    setBusy(true);
+    try {
+      const item = cart[0];
+      const order = await api('/orders', { method: 'POST', body: JSON.stringify({ listing: item.listingId, quantityKg: item.qty }) });
+      const payment = await api(`/orders/${order._id}/payments`, { method: 'POST', body: JSON.stringify({ provider: payMethod }) });
+      if (payMethod === 'stripe') { window.location.assign(payment.checkoutUrl); return; }
+      await new Promise((resolve, reject) => {
+        if (window.Razorpay) return resolve();
+        const script = document.createElement('script'); script.src = 'https://checkout.razorpay.com/v1/checkout.js'; script.onload = resolve; script.onerror = () => reject(new Error('Razorpay Checkout could not load.')); document.body.appendChild(script);
+      });
+      const widget = new window.Razorpay({ key: payment.keyId, amount: Math.round(payment.amountInr * 100), currency: 'INR', name: 'FarmPulse', description: item.name, order_id: payment.providerOrderId, handler: async data => {
+        try { await api('/payments/razorpay/verify', { method: 'POST', body: JSON.stringify({ transactionId: payment.transactionId, orderId: data.razorpay_order_id, paymentId: data.razorpay_payment_id, signature: data.razorpay_signature }) }); persist([]); setMsg('Payment verified. Payout is tracked after order fulfillment.'); }
+        catch (error) { setMsg(`Payment submitted; verification needs attention: ${error.message}`); }
+      }, modal: { ondismiss: () => setMsg('Payment window closed. The order remains unpaid.') } });
+      widget.open();
+    } catch (error) { setMsg(error.message); }
+    finally { setBusy(false); }
   };
 
   return (
     <>
       <Header
-        eyebrow="SHOPPING CART & PAYMENTS"
-        title="Cart · Demo receipt only"
-        sub="Review your cart. Checkout downloads a demo receipt only; no payment is processed and no order is placed."
+        eyebrow="SECURE MARKETPLACE CHECKOUT"
+        title="Marketplace checkout"
+        sub="Pay for one produce listing through a configured payment provider. Provider confirmation is verified by the server."
         action={<Link className="btn outline" to="/catalog">Continue Shopping</Link>}
       />
       {msg && <p className="feedback">{msg}</p>}
@@ -2754,18 +3430,24 @@ function CartPage() {
         <div className="formgrid" style={{ marginTop: '16px' }}>
           <label>Payment Method
             <select value={payMethod} onChange={e => setPayMethod(e.target.value)}>
-              <option>UPI (display only)</option><option>Razorpay (not connected)</option><option>Cash on delivery (display only)</option>
+              <option value="razorpay">Razorpay / UPI</option><option value="stripe">Stripe Checkout</option>
             </select>
           </label>
-          {payMethod === 'UPI (display only)' && <p className="notice">UPI checkout is not connected. Do not enter a real payment address; the demo receipt does not collect or process money.</p>}
+          {cart.length > 1 && <p className="notice">Checkout currently places one marketplace listing per payment. Remove extra items to continue.</p>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <h3 style={{ margin: 0 }}>Total: {money(total)}</h3>
-          <button className="btn" disabled={!cart.length} onClick={checkout}>Download demo receipt · no charge</button>
+          <button className="btn" disabled={!cart.length || busy || cart.length !== 1 || !cart[0]?.listingId} onClick={startCheckout}>{busy ? 'Starting secure checkout…' : `Pay ${money(total)}`}</button>
         </div>
       </div>
     </>
   );
 }
 
-export default App;
+export default function AppRoot() {
+  return (
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+  );
+}

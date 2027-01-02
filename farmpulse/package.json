@@ -1,6 +1,6 @@
 {
   "name": "farmpulse",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
@@ -8,8 +8,17 @@
     "dev:all": "concurrently \"npm --prefix server run dev\" \"npm --prefix client run dev\" \"python -m uvicorn api:app --app-dir ml --host 127.0.0.1 --port 8000\"",
     "dev:ml": "python -m uvicorn api:app --app-dir ml --host 127.0.0.1 --port 8000",
     "build": "npm --prefix client run build",
+    "cap:sync": "npm --prefix client run build && npm --prefix client run cap:copy",
     "start": "npm --prefix server start",
-    "seed": "npm --prefix server run seed"
+    "seed": "npm --prefix server run seed",
+    "user:create": "node server/src/create-user.js",
+    "backup:verify": "node server/src/backup-restore.js --verify-restore",
+    "backup:create": "node server/src/backup-restore.js --backup",
+    "retention:dry-run": "node server/src/retention-purge.js",
+    "retention:apply": "node server/src/retention-purge.js --apply",
+    "audit:config": "powershell -ExecutionPolicy Bypass -File resources/release-config-audit.ps1",
+    "test:security": "node resources/security-role-smoke-test.mjs",
+    "test:release": "node resources/release-smoke-test.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

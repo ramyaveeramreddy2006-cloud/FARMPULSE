@@ -24,6 +24,10 @@ import {
   CropDoctorPage, MandiIntelPage, SmartFarmingPlannerPage,
   LiveWeatherAlertsPage, FlagshipShowcase
 } from './RoadmapPages.jsx';
+import {
+  SoilAnalyzerPage, VoiceAssistantPage, OfficerMonitorPage, SmartLogisticsPage
+} from './FlagshipFeatures.jsx';
+import { ProfitCalculatorPage, OfflineFirstPage } from './RoadmapPart2.jsx';
 
 const districtOptions = districtsData.map(x => x.name);
 const API = String(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
@@ -36,6 +40,12 @@ const pages = [
   ['Smart Mandi Predictor', '/mandi-intel', 'flagship'],
   ['AI Farming Planner', '/farm-planner', 'flagship'],
   ['Live Weather Alerts', '/weather', 'flagship'],
+  ['Smart Soil Analyzer', '/soil-analyzer', 'flagship'],
+  ['Voice Assistant', '/voice-assistant', 'flagship'],
+  ['Officer Monitoring', '/officer-monitoring', 'flagship'],
+  ['Smart Logistics Match', '/smart-logistics', 'flagship'],
+  ['Profit & Expense Calc', '/profit-calculator', 'flagship'],
+  ['Offline-First & Install', '/offline-sync', 'flagship'],
   ['Home', '/', 'home'],
   ['Dashboard', '/dashboard', 'dashboard'],
   ['Farm & Soil Management', '/farms', 'farms'],
@@ -843,6 +853,12 @@ function RoutesView({ user, login, logout, setAuthMode, lang, setLang, t, demoMo
     case '/mandi-intel': return <MandiIntelPage api={api} notifyToast={notifyToast} />;
     case '/farm-planner': return <SmartFarmingPlannerPage notifyToast={notifyToast} />;
     case '/weather': return <LiveWeatherAlertsPage />;
+    case '/soil-analyzer': return <SoilAnalyzerPage api={api} notifyToast={notifyToast} />;
+    case '/voice-assistant': return <VoiceAssistantPage api={api} lang={lang} notifyToast={notifyToast} />;
+    case '/officer-monitoring': return <OfficerMonitorPage api={api} user={user} notifyToast={notifyToast} />;
+    case '/smart-logistics': return <SmartLogisticsPage api={api} user={user} notifyToast={notifyToast} />;
+    case '/profit-calculator': return <ProfitCalculatorPage notifyToast={notifyToast} />;
+    case '/offline-sync': return <OfflineFirstPage api={api} notifyToast={notifyToast} />;
     case '/review': return <CompanyReviewPage user={user} login={login} demoMode={demoMode} />;
     case '/release-readiness': return <ReleaseReadinessPage publicConfig={publicConfig} />;
     case '/operations': return <OperationsHealthPage user={user} />;

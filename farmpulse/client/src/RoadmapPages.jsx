@@ -44,8 +44,18 @@ const DISEASE_LIBRARY = [
 const MANDI_BASELINES = {
   Tomato: { base: 1850, vol: 340 }, Onion: { base: 2450, vol: 290 }, Potato: { base: 1620, vol: 180 },
   Chilli: { base: 14200, vol: 1400 }, Cotton: { base: 6950, vol: 420 }, Paddy: { base: 2320, vol: 130 },
-  Maize: { base: 2150, vol: 160 }, Turmeric: { base: 13400, vol: 980 }, Mango: { base: 5200, vol: 650 },
-  Banana: { base: 2680, vol: 240 }
+  Wheat: { base: 2420, vol: 140 }, Maize: { base: 2150, vol: 160 }, Jowar: { base: 3180, vol: 210 },
+  Bajra: { base: 2620, vol: 180 }, Ragi: { base: 3850, vol: 240 }, Turmeric: { base: 13400, vol: 980 },
+  Sugarcane: { base: 340, vol: 25 }, Groundnut: { base: 6250, vol: 380 }, Soybean: { base: 4650, vol: 290 },
+  'Red Gram (Tur)': { base: 7450, vol: 520 }, 'Bengal Gram (Chana)': { base: 5650, vol: 320 },
+  'Green Gram (Moong)': { base: 8100, vol: 490 }, 'Black Gram (Urad)': { base: 7600, vol: 460 },
+  Sunflower: { base: 6100, vol: 350 }, Sesame: { base: 12800, vol: 800 }, Castor: { base: 5900, vol: 310 },
+  Brinjal: { base: 1750, vol: 280 }, Okra: { base: 2800, vol: 320 }, Cabbage: { base: 1450, vol: 210 },
+  Cauliflower: { base: 2100, vol: 290 }, Carrot: { base: 2650, vol: 260 }, Cucumber: { base: 1550, vol: 220 },
+  'Bottle Gourd': { base: 1350, vol: 180 }, 'Bitter Gourd': { base: 3100, vol: 340 },
+  Mango: { base: 5200, vol: 650 }, Banana: { base: 2680, vol: 240 }, Guava: { base: 3400, vol: 360 },
+  Papaya: { base: 1900, vol: 220 }, Pomegranate: { base: 8900, vol: 720 }, Watermelon: { base: 1400, vol: 190 },
+  Muskmelon: { base: 2300, vol: 260 }, Grapes: { base: 5800, vol: 510 }, 'Sweet Orange': { base: 4100, vol: 390 }
 };
 
 const MARKETS = [
@@ -141,7 +151,7 @@ export function CropDoctorPage({ api, notifyToast, user }) {
           <h3><Camera size={18} style={{ verticalAlign: 'middle', marginRight: '6px' }} /> Scan a Crop Leaf</h3>
           <label style={{ display: 'block', marginBottom: '12px' }}>Crop
             <select value={cropName} onChange={e => setCropName(e.target.value)}>
-              {['Tomato', 'Chilli', 'Cotton', 'Groundnut', 'Potato', 'Paddy', 'Mango', 'Banana'].map(c => <option key={c}>{c}</option>)}
+              {Object.keys(MANDI_BASELINES).map(c => <option key={c}>{c}</option>)}
             </select>
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '210px', border: '2px dashed #12834d', borderRadius: '14px', background: '#f0fdf4', cursor: 'pointer', padding: '16px', textAlign: 'center' }}>

@@ -649,7 +649,6 @@ function App() {
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <OfflineBanner lang={lang} />
       <ToastContainer />
-      {health?.demoMode ? <div className="demoBanner" role="status">REVIEW MODE · Sample data only · No payments, SMS, or disease diagnosis</div> : <div className="demoBanner releaseBanner" role="status">PRODUCTION CONFIGURATION · Verify company support, policies, monitoring and provider integrations</div>}
       <header className="top">
         <Link to="/" className="brand">
           <span className="brandmark"><Sprout /></span>

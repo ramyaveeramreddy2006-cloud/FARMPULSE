@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 const districts = ['Hyderabad', 'Rangareddy', 'Warangal', 'Nalgonda', 'Suryapet', 'Khammam', 'Nizamabad', 'Karimnagar', 'Adilabad', 'Mahabubnagar', 'Medak', 'Siddipet', 'Sangareddy'];
 const money = value => `₹${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
 const districtPoints = { Hyderabad:[17.385,78.4867], Rangareddy:[17.3064,78.3812], Warangal:[17.9689,79.5941], Nalgonda:[17.0575,79.2684], Suryapet:[17.1415,79.6236], Khammam:[17.2473,80.1514], Nizamabad:[18.6725,78.0941], Karimnagar:[18.4386,79.1288], Adilabad:[19.6641,78.532], Mahabubnagar:[16.7488,78.0035], Medak:[18.0461,78.2608], Siddipet:[18.1019,78.8521], Sangareddy:[17.619,78.0816] };
-const crops = ['Tomato','Rice','Maize','Cotton','Chilli','Onion','Groundnut'];
+const crops = ['Tomato','Rice','Paddy','Wheat','Maize','Jowar','Bajra','Ragi','Cotton','Chilli','Turmeric','Sugarcane','Onion','Potato','Groundnut','Soybean','Red Gram','Bengal Gram','Green Gram','Black Gram','Sunflower','Sesame','Castor','Brinjal','Okra','Cabbage','Cauliflower','Carrot','Cucumber','Bottle Gourd','Bitter Gourd','Mango','Banana','Guava','Papaya','Pomegranate','Watermelon','Muskmelon','Grapes','Sweet Orange'];
 const plans = {
   Red:{Kharif:['Cotton','Maize','Groundnut','Red Gram'],Rabi:['Tomato','Chilli','Sunflower','Groundnut'],Summer:['Watermelon','Okra','Cucumber']},
   Black:{Kharif:['Cotton','Soybean','Maize','Turmeric'],Rabi:['Bengal Gram','Chilli','Onion'],Summer:['Sesame','Okra','Bottle Gourd']},

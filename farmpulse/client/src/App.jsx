@@ -486,11 +486,38 @@ function NotificationsBell() {
 function WeatherBanner({ defaultDistrict = 'Hyderabad' }) {
   const [district, setDistrict] = useState(defaultDistrict);
   const [w, setW] = useState(null);
+  const coords = {
+    Hyderabad: [17.385, 78.4867], Rangareddy: [17.309, 78.329], Warangal: [17.9689, 79.5941],
+    Nalgonda: [17.0575, 79.2684], Suryapet: [17.1415, 79.6236], Khammam: [17.2473, 80.1514],
+    Nizamabad: [18.6725, 78.0941], Karimnagar: [18.4386, 79.1288], Adilabad: [19.6641, 78.532],
+    Mahabubnagar: [16.7488, 77.9845], Medak: [18.0462, 78.2608], Siddipet: [18.1019, 78.852],
+    Sangareddy: [17.619, 78.0816]
+  };
   useEffect(() => {
     let live = true;
-    api('/weather?district=' + encodeURIComponent(district))
-      .then(d => live && setW(d))
-      .catch(() => {});
+    const [lat, lon] = coords[district] || coords.Hyderabad;
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&daily=precipitation_probability_max&timezone=auto`)
+      .then(r => r.json())
+      .then(d => {
+        if (!live || !d?.current) return;
+        const temp = Math.round(d.current.temperature_2m);
+        const humidity = Math.round(d.current.relative_humidity_2m);
+        const wind = Math.round(d.current.wind_speed_10m);
+        const rainChance = Math.round(d.daily?.precipitation_probability_max?.[0] || 0);
+        const advice = rainChance >= 60
+          ? `${district}: Rain likely (${rainChance}%) — pause irrigation & postpone spraying.`
+          : temp >= 35
+            ? `${district}: High heat (${temp}°C) — drip irrigate early morning & apply mulch.`
+            : humidity >= 75
+              ? `${district}: High humidity (${humidity}%) — monitor leaves for fungal blight.`
+              : `${district}: Good conditions (${temp}°C, low wind ${wind} km/h) — suitable for field work.`;
+        setW({ temp, humidity, wind, rainChance, advice, source: 'open-meteo' });
+      })
+      .catch(() => {
+        api('/weather?district=' + encodeURIComponent(district))
+          .then(d => live && setW(d))
+          .catch(() => {});
+      });
     return () => { live = false; };
   }, [district]);
 
@@ -675,8 +702,12 @@ function App() {
             aria-label="Select language"
             value={lang}
             onChange={e => {
-              setLang(e.target.value);
-              localStorage.setItem('fp_lang', e.target.value);
+              const nextLang = e.target.value;
+              setLang(nextLang);
+              localStorage.setItem('fp_lang', nextLang);
+              if (typeof window.fpApplyGoogleTranslate === 'function') {
+                window.fpApplyGoogleTranslate(nextLang);
+              }
             }}
           >
             {Object.keys(langs).map(x => <option key={x}>{x}</option>)}

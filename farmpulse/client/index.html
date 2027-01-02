@@ -8,7 +8,32 @@
   <title>AgriConnect | FarmPulse</title>
 </head>
 <body>
+  <div id="google_translate_element" style="display:none"></div>
   <div id="root"></div>
+  <script type="text/javascript">
+    window.googleTranslateElementInit = function () {
+      if (window.google && window.google.translate) {
+        new window.google.translate.TranslateElement({
+          pageLanguage: 'en',
+          includedLanguages: 'en,te,hi,kn,ta',
+          autoDisplay: false
+        }, 'google_translate_element');
+      }
+    };
+    window.fpApplyGoogleTranslate = function (langName) {
+      var map = { English: 'en', Telugu: 'te', Hindi: 'hi', Kannada: 'kn', Tamil: 'ta' };
+      var code = map[langName] || 'en';
+      var val = '/en/' + code;
+      document.cookie = 'googtrans=' + val + '; path=/';
+      document.cookie = 'googtrans=' + val + '; path=/; domain=' + window.location.hostname;
+      var combo = document.querySelector('.goog-te-combo');
+      if (combo) {
+        combo.value = code;
+        combo.dispatchEvent(new Event('change'));
+      }
+    };
+  </script>
+  <script type="text/javascript" src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" async></script>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

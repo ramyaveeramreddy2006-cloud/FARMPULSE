@@ -227,7 +227,32 @@ export function createNextGenRouter({ auth, roles, io, companyName = 'FarmPulse'
     let answer = '';
     let engine = 'grounded-local-rag';
 
-    if (process.env.GEMINI_API_KEY) {
+    // 1. Optional Claude (Anthropic) if ANTHROPIC_API_KEY is configured
+    if (process.env.ANTHROPIC_API_KEY) {
+      try {
+        const prompt = `You are FarmPulse, a helpful agriculture assistant for Telangana farmers. Reply concisely in ${language}.\nGrounded facts:\n${contextLines.join('\n') || 'No specific DB match.'}\nUser question: ${question}`;
+        const r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'x-api-key': process.env.ANTHROPIC_API_KEY,
+            'anthropic-version': '2023-06-01',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: process.env.ANTHROPIC_MODEL || 'claude-3-5-haiku-latest',
+            max_tokens: 300,
+            messages: [{ role: 'user', content: prompt }]
+          }),
+          signal: AbortSignal.timeout(10000)
+        });
+        const j = await r.json();
+        const text = j.content?.[0]?.text;
+        if (text) { answer = text; engine = 'claude-rag'; }
+      } catch {}
+    }
+
+    // 2. Optional Gemini (free tier) if GEMINI_API_KEY is configured
+    if (!answer && process.env.GEMINI_API_KEY) {
       try {
         const prompt = `You are FarmPulse, a helpful agriculture assistant for Telangana farmers. Reply concisely in ${language}.\nGrounded facts:\n${contextLines.join('\n') || 'No specific DB match.'}\nUser question: ${question}`;
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {

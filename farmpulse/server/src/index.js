@@ -526,9 +526,38 @@ app.post('/api/auth/phone/send-otp', auth, asyncHandler(async (req, res) => {
   const code = String(randomInt(100000, 1000000));
   await OtpChallenge.deleteMany({ owner: req.user.id, consumedAt: { $exists: false } });
   const challenge = await OtpChallenge.create({ owner: req.user.id, phone: normalized, codeHash: createHash('sha256').update(`${req.user.id}:${code}:${JWT_SECRET}`).digest('hex'), expiresAt: new Date(Date.now() + 5 * 60_000) });
+
+  // 1. Try SMS if paid provider (Twilio/MSG91) is configured
   const sent = await dispatchNotification({ owner: req.user.id, phone: normalized, channels: 'sms', eventType: 'phone_verification', message: `Your FarmPulse verification code is ${code}. It expires in 5 minutes.` });
-  if (sent.alert.status !== 'sent') { await OtpChallenge.deleteOne({ _id: challenge._id }); return res.status(503).json({ message: 'Phone verification SMS provider is not available.', providerNote: sent.note }); }
-  res.json({ sent: true, expiresInSeconds: 300 });
+  if (sent.alert.status === 'sent') {
+    return res.json({ sent: true, channel: 'sms', expiresInSeconds: 300 });
+  }
+
+  // 2. Free fallback: send OTP via Gmail SMTP / configured email
+  if (mailer && MAIL_CONFIGURED) {
+    const account = await User.findById(req.user.id).select('email name');
+    if (account?.email) {
+      try {
+        await mailer.sendMail({
+          from: process.env.SMTP_FROM,
+          to: account.email,
+          subject: 'Your FarmPulse verification code',
+          text: `Your FarmPulse verification code is ${code}.\nIt expires in 5 minutes.\n\n(Sent via free email verification because paid SMS is disabled.)`
+        });
+        return res.json({ sent: true, channel: 'email', expiresInSeconds: 300, note: 'OTP sent to your registered email (free Gmail SMTP fallback).' });
+      } catch (err) {
+        logJson('warn', 'otp-email-fallback-failed', { error: err.message });
+      }
+    }
+  }
+
+  // 3. Isolated local review mode fallback (never active in production)
+  if (DEMO_MODE) {
+    return res.json({ sent: true, channel: 'demo', expiresInSeconds: 300, demoOtp: code, note: 'Demo mode only: no SMS/email sent.' });
+  }
+
+  await OtpChallenge.deleteOne({ _id: challenge._id });
+  return res.status(503).json({ message: 'Configure free Gmail SMTP (SMTP_HOST/USER/PASSWORD/FROM) for zero-cost OTP verification.' });
 }));
 app.post('/api/auth/phone/verify-otp', auth, asyncHandler(async (req, res) => {
   const code = String(req.body?.code || '').trim();

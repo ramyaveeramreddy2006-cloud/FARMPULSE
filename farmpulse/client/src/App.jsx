@@ -376,28 +376,6 @@ function useLoad(path) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-  useEffect(() => {
-    if (localStorage.getItem('fp_lite_mode') === '1') document.body.classList.add('lite-mode');
-    if (localStorage.getItem('fp_theme') === 'dark') document.body.classList.add('high-contrast-theme');
-  }, []);
-
-  useEffect(() => {
-    if (!user) return undefined;
-    const token = sessionStorage.getItem('fp_token');
-    if (!token) return undefined;
-    const socket = io(API_ORIGIN || window.location.origin, { auth: { token }, transports: ['websocket', 'polling'] });
-    socket.on('coldstorage:reading', ev => {
-      if (ev?.breached) {
-        notifyToast(`🚨 Cold-storage breach: ${ev.batchCode} at ${ev.temperature}°C`, 'error');
-      }
-    });
-    socket.on('auction:bid', ev => {
-      if (ev?.auctionId) {
-        notifyToast(`New bid: ₹${ev.currentHighBid}/kg by ${ev.bidderName || 'Buyer'}`, 'info');
-      }
-    });
-    return () => socket.disconnect();
-  }, [user]);
 
   useEffect(() => {
     let live = true;
@@ -586,29 +564,6 @@ function App() {
     else if (loc.pathname === '/reset-password') setAuthMode('reset');
     else if (loc.pathname === '/login') setAuthMode('login');
   }, [loc.pathname]);
-
-  useEffect(() => {
-    if (localStorage.getItem('fp_lite_mode') === '1') document.body.classList.add('lite-mode');
-    if (localStorage.getItem('fp_theme') === 'dark') document.body.classList.add('high-contrast-theme');
-  }, []);
-
-  useEffect(() => {
-    if (!user) return undefined;
-    const token = sessionStorage.getItem('fp_token');
-    if (!token) return undefined;
-    const socket = io(API_ORIGIN || window.location.origin, { auth: { token }, transports: ['websocket', 'polling'] });
-    socket.on('coldstorage:reading', ev => {
-      if (ev?.breached) {
-        notifyToast(`🚨 Cold-storage breach: ${ev.batchCode} at ${ev.temperature}°C`, 'error');
-      }
-    });
-    socket.on('auction:bid', ev => {
-      if (ev?.auctionId) {
-        notifyToast(`New bid: ₹${ev.currentHighBid}/kg by ${ev.bidderName || 'Buyer'}`, 'info');
-      }
-    });
-    return () => socket.disconnect();
-  }, [user]);
 
   useEffect(() => {
     let live = true;
@@ -3406,8 +3361,9 @@ function ReportsPage() {
 
 function CartPage() {
   const [cart, setCart] = useState(getCartItems);
-  const [payMethod, setPayMethod] = useState('razorpay');
-  const [upiId] = useState('');
+  const [payMethod, setPayMethod] = useState('cod');
+  const [upiId, setUpiId] = useState('farmer@upi');
+  const [payeeName, setPayeeName] = useState('FarmPulse Farmer');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -3421,35 +3377,63 @@ function CartPage() {
   const chgQty = (id, d) => persist(cart.map(x => x.id === id ? { ...x, qty: Math.max(1, (x.qty || 1) + d) } : x));
   const remove = id => persist(cart.filter(x => x.id !== id));
 
+  const cleanUpi = upiId.trim();
+  const upiUri = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(payeeName.trim() || 'FarmPulse Farmer')}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent('FarmPulse Order Settlement')}`;
+  const upiQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}`;
 
-  const startCheckout = async () => {
+  const confirmOrder = async () => {
     if (!cart.length || busy) return;
-    if (cart.length !== 1 || !cart[0].listingId) return setMsg('Real checkout needs one produce listing added from Buyer Marketplace. Catalog items are not marketplace orders.');
     setBusy(true);
+    setMsg('');
     try {
-      const item = cart[0];
-      const order = await api('/orders', { method: 'POST', body: JSON.stringify({ listing: item.listingId, quantityKg: item.qty }) });
-      const payment = await api(`/orders/${order._id}/payments`, { method: 'POST', body: JSON.stringify({ provider: payMethod }) });
-      if (payMethod === 'stripe') { window.location.assign(payment.checkoutUrl); return; }
-      await new Promise((resolve, reject) => {
-        if (window.Razorpay) return resolve();
-        const script = document.createElement('script'); script.src = 'https://checkout.razorpay.com/v1/checkout.js'; script.onload = resolve; script.onerror = () => reject(new Error('Razorpay Checkout could not load.')); document.body.appendChild(script);
-      });
-      const widget = new window.Razorpay({ key: payment.keyId, amount: Math.round(payment.amountInr * 100), currency: 'INR', name: 'FarmPulse', description: item.name, order_id: payment.providerOrderId, handler: async data => {
-        try { await api('/payments/razorpay/verify', { method: 'POST', body: JSON.stringify({ transactionId: payment.transactionId, orderId: data.razorpay_order_id, paymentId: data.razorpay_payment_id, signature: data.razorpay_signature }) }); persist([]); setMsg('Payment verified. Payout is tracked after order fulfillment.'); }
-        catch (error) { setMsg(`Payment submitted; verification needs attention: ${error.message}`); }
-      }, modal: { ondismiss: () => setMsg('Payment window closed. The order remains unpaid.') } });
-      widget.open();
-    } catch (error) { setMsg(error.message); }
-    finally { setBusy(false); }
+      const refId = 'FP-ORD-' + Date.now().toString().slice(-6);
+      const methodLabel = payMethod === 'cod'
+        ? 'Cash on Delivery / Pay-at-Mandi (₹0 fee)'
+        : payMethod === 'upi_qr'
+          ? `Direct UPI QR to ${cleanUpi} (₹0 gateway fee)`
+          : 'Order Reservation Agreement (settle on pickup)';
+
+      // Create real MongoDB orders for any marketplace listings in the cart
+      let createdCount = 0;
+      for (const item of cart) {
+        if (item.listingId) {
+          await api('/orders', {
+            method: 'POST',
+            body: JSON.stringify({
+              listing: item.listingId,
+              quantityKg: item.qty,
+              message: `${methodLabel} · Ref ${refId}`
+            })
+          });
+          createdCount += 1;
+        }
+      }
+
+      const lines = cart.map(x => `${x.name} x${x.qty} = Rs.${x.price * x.qty}`).join('\n');
+      downloadText(
+        `agreement-${refId}.txt`,
+        `FarmPulse Order Agreement & Settlement Receipt\nReference: ${refId}\nDate: ${new Date().toLocaleString('en-IN')}\nSettlement: ${methodLabel}\n\nItems:\n${lines}\n\nTotal Payable Directly to Farmer: Rs.${total}\nPlatform Gateway Fee: Rs.0 (Direct settlement)\n`
+      );
+      persist([]);
+      const note = createdCount > 0
+        ? `Confirmed! ${createdCount} order(s) saved in MongoDB & agreement ${refId} downloaded.`
+        : `Order agreement ${refId} downloaded (${methodLabel}). Zero gateway fee.`;
+      setMsg(note);
+      notifyToast(note);
+    } catch (error) {
+      setMsg(error.message);
+      notifyToast(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <>
       <Header
-        eyebrow="SECURE MARKETPLACE CHECKOUT"
-        title="Marketplace checkout"
-        sub="Pay for one produce listing through a configured payment provider. Provider confirmation is verified by the server."
+        eyebrow="₹0 FEE DIRECT SETTLEMENT"
+        title="Cart, Direct UPI QR & COD"
+        sub="No paid payment gateway required — confirm orders with Cash on Delivery, Order Reservation Agreement, or a zero-fee Direct UPI QR code."
         action={<Link className="btn outline" to="/catalog">Continue Shopping</Link>}
       />
       {msg && <p className="feedback">{msg}</p>}
@@ -3468,16 +3452,35 @@ function CartPage() {
           ])}
         />
         <div className="formgrid" style={{ marginTop: '16px' }}>
-          <label>Payment Method
+          <label>Free Settlement Method
             <select value={payMethod} onChange={e => setPayMethod(e.target.value)}>
-              <option value="razorpay">Razorpay / UPI</option><option value="stripe">Stripe Checkout</option>
+              <option value="cod">Cash on Delivery / Pay-at-Mandi (₹0 fee)</option>
+              <option value="upi_qr">Direct UPI QR Code (₹0 gateway fee)</option>
+              <option value="agreement">Order Reservation &amp; PDF Agreement</option>
             </select>
           </label>
-          {cart.length > 1 && <p className="notice">Checkout currently places one marketplace listing per payment. Remove extra items to continue.</p>}
+          {payMethod === 'upi_qr' && (
+            <>
+              <label>Farmer / Payee UPI ID<input placeholder="name@upi" value={upiId} onChange={e => setUpiId(e.target.value)} /></label>
+              <label>Payee Name<input placeholder="FarmPulse Farmer" value={payeeName} onChange={e => setPayeeName(e.target.value)} /></label>
+            </>
+          )}
         </div>
+        {payMethod === 'upi_qr' && total > 0 && cleanUpi && (
+          <div className="notice" style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <img src={upiQrUrl} alt="Direct UPI QR Code" width="150" height="150" style={{ borderRadius: '10px', border: '1px solid #d1d5db', background: '#fff', padding: '6px' }} />
+            <div>
+              <b>Scan with GPay / PhonePe / Paytm (₹0 Gateway Fee)</b>
+              <p style={{ margin: '6px 0' }}>Direct transfer to <b>{cleanUpi}</b> for <b>{money(total)}</b>.</p>
+              <a className="smallbtn" href={upiUri}>Open UPI App ↗</a>
+            </div>
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '12px' }}>
-          <h3 style={{ margin: 0 }}>Total: {money(total)}</h3>
-          <button className="btn" disabled={!cart.length || busy || cart.length !== 1 || !cart[0]?.listingId} onClick={startCheckout}>{busy ? 'Starting secure checkout…' : `Pay ${money(total)}`}</button>
+          <h3 style={{ margin: 0 }}>Total: {money(total)} <small style={{ color: '#0d5f37', fontSize: '12px' }}>(₹0 gateway fee)</small></h3>
+          <button className="btn" disabled={!cart.length || busy} onClick={confirmOrder}>
+            {busy ? 'Confirming…' : 'Confirm Order & Download Agreement'}
+          </button>
         </div>
       </div>
     </>

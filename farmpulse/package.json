@@ -17,6 +17,7 @@
     "retention:dry-run": "node server/src/retention-purge.js",
     "retention:apply": "node server/src/retention-purge.js --apply",
     "audit:config": "powershell -ExecutionPolicy Bypass -File resources/release-config-audit.ps1",
+    "env:check": "node server/src/env-check.js",
     "test:security": "node resources/security-role-smoke-test.mjs",
     "test:release": "node resources/release-smoke-test.mjs"
   },

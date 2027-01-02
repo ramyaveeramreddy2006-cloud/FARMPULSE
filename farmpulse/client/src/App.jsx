@@ -944,9 +944,10 @@ function HomePage({ t }) {
   );
 }
 
-function AuthPage({ mode, setMode, login, demoMode }) {
+function AuthPage({ mode, setMode, login, demoMode, publicConfig }) {
   const nav = useNavigate();
   const location = useLocation();
+  const registrationOpen = demoMode || publicConfig?.registrationOpen === true;
   const initialResetToken = location.state?.resetToken || (window.location.hash.startsWith('#reset=') ? window.location.hash.slice(7) : '');
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'farmer', district: 'Hyderabad', privacyConsent: false, token: initialResetToken });
   const [msg, setMsg] = useState('');
@@ -1033,9 +1034,9 @@ function AuthPage({ mode, setMode, login, demoMode }) {
         {mode !== 'reset' && <label>Email address<input name="email" type="email" required value={form.email} onChange={change} /></label>}
         {mode === 'reset' && <label>One-time reset token<input name="token" required minLength={32} autoComplete="one-time-code" value={form.token} onChange={change} /></label>}
         {mode !== 'forgot' && <label>Password<input name="password" type="password" minLength={mode === 'reset' ? 12 : 10} required value={form.password} onChange={change} /></label>}
-        {mode === 'register' && demoMode && <label className="privacyConsent"><input name="privacyConsent" type="checkbox" required checked={form.privacyConsent} onChange={e => setForm({ ...form, privacyConsent: e.target.checked })} /> I have reviewed the <a href="/privacy.html" target="_blank" rel="noreferrer">privacy notice draft</a>. This acknowledgement is for local review only; obtain and publish the approved policy before production.</label>}
-        {mode === 'register' && !demoMode && <p className="notice">Account registration is closed until the company has approved privacy terms and configured account recovery email.</p>}
-        <button className="btn full" disabled={busy || (mode === 'register' && !demoMode)}>{busy ? 'Please wait…' : mode === 'login' ? 'Login' : mode === 'register' ? 'Register' : mode === 'forgot' ? 'Send recovery instructions' : 'Reset password'}</button>
+        {mode === 'register' && registrationOpen && <label className="privacyConsent"><input name="privacyConsent" type="checkbox" required checked={form.privacyConsent} onChange={e => setForm({ ...form, privacyConsent: e.target.checked })} /> I have reviewed the <a href={publicConfig?.privacyUrl || '/privacy.html'} target="_blank" rel="noreferrer">privacy notice</a>{demoMode ? ' draft (local review only)' : ''}.</label>}
+        {mode === 'register' && !registrationOpen && <p className="notice">Account registration is closed until the company has approved privacy terms and configured account recovery email.</p>}
+        <button className="btn full" disabled={busy || (mode === 'register' && !registrationOpen)}>{busy ? 'Please wait…' : mode === 'login' ? 'Login' : mode === 'register' ? 'Register' : mode === 'forgot' ? 'Send recovery instructions' : 'Reset password'}</button>
         {msg && <p className="feedback" style={{ color: isErr ? '#dc2626' : '#16834d' }}>{msg}</p>}
         {mode === 'login' && <div className="auth-switch"><button type="button" onClick={() => { setMode && setMode('forgot'); nav('/forgot-password'); }}>Forgot your password?</button></div>}
         {mode === 'forgot' && <div className="authLegal">A neutral response protects account privacy. Configure a company SMTP service for real reset delivery.</div>}

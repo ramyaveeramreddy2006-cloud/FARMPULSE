@@ -93,3 +93,99 @@ body.high-contrast-theme th{background:#193827 !important;color:#b7d7bc !importa
 body.high-contrast-theme input,body.high-contrast-theme select,body.high-contrast-theme textarea{background:#0d2016 !important;color:#eef6f0 !important;border-color:#2f5e43 !important}
 body.high-contrast-theme .notice{background:#2d2610 !important;border-color:#6b581b !important;color:#f5e1a4 !important}
 @media print{.sidebar,.top,.bottomnav,.assistantfab,.assistant,.demoBanner,.toast-container{display:none !important}.main{padding:0 !important}}
+
+/* ===== Agriculture Super-App Theme (Every Page incl. Login) ===== */
+body,
+.app {
+  background:
+    linear-gradient(180deg, rgba(240, 253, 244, 0.88) 0%, rgba(220, 252, 231, 0.84) 45%, rgba(254, 249, 195, 0.82) 100%),
+    url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%2312834d' fill-opacity='0.065'%3E%3Cpath d='M60 12c-16 14-24 30-24 48 0 10 4 19 10 26 2-18 8-34 14-46 6 12 12 28 14 46 6-7 10-16 10-26 0-18-8-34-24-48z'/%3E%3Ccircle cx='20' cy='28' r='4'/%3E%3Ccircle cx='100' cy='92' r='5'/%3E%3Cpath d='M12 96c10-6 18-16 20-28-12 2-22 10-28 20z'/%3E%3Cpath d='M108 24c-10 6-18 16-20 28 12-2 22-10 28-20z'/%3E%3C/g%3E%3C/svg%3E") !important;
+  background-attachment: fixed !important;
+  min-height: 100vh;
+}
+
+.main {
+  background: transparent !important;
+  padding: 18px 22px 104px !important;
+  max-width: 1440px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* Remove left sidebar; use Flipkart/Blinkit top strip + bottom floating nav */
+.shell {
+  display: block !important;
+  min-height: auto !important;
+}
+.sidebar {
+  display: none !important;
+}
+
+/* Top horizontal scrollable agriculture nav bar (below header) */
+.fp-topstrip {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 16px;
+  background: linear-gradient(90deg, #0f3822 0%, #14532d 60%, #166534 100%);
+  box-shadow: 0 4px 14px rgba(15, 56, 34, 0.16);
+  scrollbar-width: none;
+}
+.fp-topstrip::-webkit-scrollbar { display: none; }
+.fp-topstrip a {
+  color: #ecfdf5;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: all 0.15s ease;
+}
+.fp-topstrip a:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.fp-topstrip a.active {
+  background: #fde047;
+  color: #0f3822;
+  border-color: #fde047;
+}
+
+/* Crisp glass-white cards so PieChart & BarChart pop on the agriculture background */
+.panel, .stat, .feature, .catalogcard {
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(18, 131, 77, 0.14) !important;
+  box-shadow: 0 6px 20px rgba(15, 56, 34, 0.06) !important;
+}
+
+/* Login / Register agriculture hero background */
+.authwrap {
+  background: transparent !important;
+}
+.authart {
+  background:
+    linear-gradient(160deg, rgba(15, 56, 34, 0.88) 0%, rgba(22, 101, 52, 0.82) 100%),
+    url("data:image/svg+xml,%3Csvg width='160' height='160' viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%2386efac' fill-opacity='0.14'%3E%3Cpath d='M80 18c-22 18-32 40-32 64 0 14 6 26 14 34 2-24 10-44 18-60 8 16 16 36 18 60 8-8 14-20 14-34 0-24-10-46-32-64z'/%3E%3C/g%3E%3C/svg%3E") !important;
+  color: #ffffff !important;
+}
+.authform {
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(10px);
+}
+.chart {
+  width: 100% !important;
+  min-height: 280px !important;
+  height: 290px !important;
+}
+footer {
+  padding-bottom: 92px !important;
+  text-align: center;
+}
+

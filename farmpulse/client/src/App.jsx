@@ -700,6 +700,13 @@ function App() {
           <button className="iconbtn mobile" onClick={() => setToggle(!toggle)} aria-label="Toggle menu"><Menu /></button>
         </div>
       </header>
+      <nav className="fp-topstrip" aria-label="All FarmPulse pages">
+        {pages.filter(([, , cat]) => cat !== 'lifecycle').map(([name, path]) => (
+          <Link key={path} to={path} className={loc.pathname === path ? 'active' : ''}>
+            {name}
+          </Link>
+        ))}
+      </nav>
       <div className="shell">
         <aside className={toggle ? 'sidebar show' : 'sidebar'}>
           <div className="sidecap">{t.pagesCap}</div>

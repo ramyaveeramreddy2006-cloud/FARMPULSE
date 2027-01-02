@@ -37,6 +37,8 @@ const assetUrl = p => (p && API_ORIGIN && p.startsWith('/') ? `${API_ORIGIN}${p}
 const PUBLIC_FRONTEND_URL = String(import.meta.env.VITE_PUBLIC_URL || window.location.origin).replace(/\/$/, '');
 
 const pages = [
+  ['Home', '/', 'home'],
+  ['Dashboard', '/dashboard', 'dashboard'],
   ['AI Crop Doctor', '/crop-doctor', 'flagship'],
   ['Smart Mandi Predictor', '/mandi-intel', 'flagship'],
   ['AI Farming Planner', '/farm-planner', 'flagship'],
@@ -47,8 +49,6 @@ const pages = [
   ['Smart Logistics Match', '/smart-logistics', 'flagship'],
   ['Profit & Expense Calc', '/profit-calculator', 'flagship'],
   ['Offline-First & Install', '/offline-sync', 'flagship'],
-  ['Home', '/', 'home'],
-  ['Dashboard', '/dashboard', 'dashboard'],
   ['Farm & Soil Management', '/farms', 'farms'],
   ['Crop Management', '/crops', 'crops'],
   ['Smart Crop Suggestion', '/suggest', 'suggest'],

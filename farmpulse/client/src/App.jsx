@@ -20,6 +20,10 @@ import {
 import {
   IoTSimulatorPage, JudgeTourPage, SettingsPage
 } from './HackathonSuite.jsx';
+import {
+  CropDoctorPage, MandiIntelPage, SmartFarmingPlannerPage,
+  LiveWeatherAlertsPage, FlagshipShowcase
+} from './RoadmapPages.jsx';
 
 const districtOptions = districtsData.map(x => x.name);
 const API = String(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
@@ -28,6 +32,10 @@ const assetUrl = p => (p && API_ORIGIN && p.startsWith('/') ? `${API_ORIGIN}${p}
 const PUBLIC_FRONTEND_URL = String(import.meta.env.VITE_PUBLIC_URL || window.location.origin).replace(/\/$/, '');
 
 const pages = [
+  ['AI Crop Doctor', '/crop-doctor', 'flagship'],
+  ['Smart Mandi Predictor', '/mandi-intel', 'flagship'],
+  ['AI Farming Planner', '/farm-planner', 'flagship'],
+  ['Live Weather Alerts', '/weather', 'flagship'],
   ['Home', '/', 'home'],
   ['Dashboard', '/dashboard', 'dashboard'],
   ['Farm & Soil Management', '/farms', 'farms'],
@@ -66,6 +74,11 @@ const pages = [
   ['90s Judge Tour & Impact', '/judge-tour', 'judge-tour'],
   ['Live IoT Simulator', '/iot-simulator', 'iot-simulator'],
   ['Settings', '/settings', 'settings'],
+  ['Smart Soil Health Analyzer', '/soil-analyzer', 'soil-analyzer'],
+  ['QR Crop Traceability', '/crop-traceability', 'crop-traceability'],
+  ['Multilingual Voice Assistant', '/voice-assistant', 'voice-assistant'],
+  ['Agricultural Officer Monitoring', '/officer-monitoring', 'officer-monitoring'],
+  ['Smart Logistics & Transport Matching', '/smart-logistics', 'smart-logistics'],
   ['1. Land Selection', '/lifecycle/land-selection', 'lifecycle'],
   ['2. Soil Testing', '/lifecycle/soil-testing', 'lifecycle'],
   ['3. Land Preparation', '/lifecycle/land-preparation', 'lifecycle'],
@@ -591,7 +604,7 @@ function App() {
     nav('/dashboard');
   };
 
-  if (!user && !['/review', '/release-readiness', '/operations'].includes(loc.pathname)) {
+  if (!user && !['/review', '/release-readiness', '/operations', '/crop-traceability', '/trace'].includes(loc.pathname)) {
     return (
       <div className="app">
         <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -826,6 +839,10 @@ function RoutesView({ user, login, logout, setAuthMode, lang, setLang, t, demoMo
   }
   switch (path) {
     case '/': return <HomePage t={t} />;
+    case '/crop-doctor': return <CropDoctorPage api={api} notifyToast={notifyToast} user={user} />;
+    case '/mandi-intel': return <MandiIntelPage api={api} notifyToast={notifyToast} />;
+    case '/farm-planner': return <SmartFarmingPlannerPage notifyToast={notifyToast} />;
+    case '/weather': return <LiveWeatherAlertsPage />;
     case '/review': return <CompanyReviewPage user={user} login={login} demoMode={demoMode} />;
     case '/release-readiness': return <ReleaseReadinessPage publicConfig={publicConfig} />;
     case '/operations': return <OperationsHealthPage user={user} />;
@@ -838,6 +855,11 @@ function RoutesView({ user, login, logout, setAuthMode, lang, setLang, t, demoMo
     case '/judge-tour': return <JudgeTourPage api={api} notifyToast={notifyToast} />;
     case '/iot-simulator': return <IoTSimulatorPage api={api} notifyToast={notifyToast} user={user} />;
     case '/settings': return <SettingsPage lang={lang} setLang={setLang} langs={langs} user={user} notifyToast={notifyToast} api={api} />;
+    case '/soil-analyzer': return <SoilAnalyzerPage api={api} notifyToast={notifyToast} />;
+    case '/crop-traceability': return <TraceabilityPage api={api} notifyToast={notifyToast} />;
+    case '/voice-assistant': return <VoiceAssistantPage api={api} lang={lang} notifyToast={notifyToast} />;
+    case '/officer-monitoring': return <OfficerMonitorPage api={api} user={user} notifyToast={notifyToast} />;
+    case '/smart-logistics': return <SmartLogisticsPage api={api} user={user} notifyToast={notifyToast} />;
     case '/forgot-password': return <AuthPage mode="forgot" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
     case '/reset-password': return <AuthPage mode="reset" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
     case '/register': return <AuthPage mode="register" setMode={setAuthMode} login={login} demoMode={demoMode} publicConfig={publicConfig} />;
@@ -904,9 +926,13 @@ function HomePage({ t }) {
           <h1>{t.welcome}.<br /><em>Better farming starts here.</em></h1>
           <p>Manage your farm, understand your soil, explore crop guidance and connect directly with buyers — all in one place.</p>
           <div className="actions">
-            <Link className="btn" to="/judge-tour">Start 90s Judge Tour →</Link>
-            <Link className="btn outline" to="/iot-simulator">Live IoT Simulator</Link>
-            <Link className="btn outline" to="/dashboard">Open Dashboard</Link>
+            <Link className="btn" to="/dashboard">Open Dashboard</Link>
+            <Link className="btn outline" to="/soil-analyzer">Soil Analyzer</Link>
+            <Link className="btn outline" to="/crop-traceability">QR Traceability</Link>
+            <Link className="btn outline" to="/voice-assistant">Voice Assistant</Link>
+            <Link className="btn outline" to="/officer-monitoring">Officer Monitor</Link>
+            <Link className="btn outline" to="/smart-logistics">Smart Logistics</Link>
+            <Link className="btn outline" to="/settings">Settings</Link>
           </div>
           <div className="heroStats">
             <span><b>30%</b> Est. water saved</span>
@@ -924,12 +950,24 @@ function HomePage({ t }) {
       </section>
       <div className="sectionTitle">
         <div>
+          <div className="eyebrow">FLAGSHIP FEATURES</div>
+          <h2>5 Core Modules — One Connected Ecosystem</h2>
+        </div>
+      </div>
+      <FlagshipShowcase />
+      <div className="sectionTitle">
+        <div>
           <div className="eyebrow">ONE CONNECTED ECOSYSTEM</div>
           <h2>Everything your farm needs</h2>
         </div>
       </div>
       <div className="featuregrid">
         {[
+          ['Smart Soil Health Analyzer', 'Enter verified soil-test values for pH and NPK; see rule-based crop and fertilizer suggestions.', '/soil-analyzer'],
+          ['QR Crop Traceability', 'Create a harvest lot, generate a local QR, and let buyers scan its batch history.', '/crop-traceability'],
+          ['Multilingual Voice Assistant', 'Ask a farming question by voice or text and hear the answer in your selected language.', '/voice-assistant'],
+          ['Agricultural Officer Monitor', 'Review district farmer, crop, market, advisory, complaint and disease-report summaries.', '/officer-monitoring'],
+          ['Smart Logistics & Transport', 'Compare farmer transport requests with available return trucks and update shipment status.', '/smart-logistics'],
           ['Farm & soil records', 'Organize farms, soil tests and crop history.', '/farms'],
           ['Smart crop guidance', 'Explore rule-based & ML crop recommendations based on soil and season.', '/suggest'],
           ['Financial clarity', 'Track expenses, sales, profit/loss & export CSV reports.', '/finance'],
@@ -1165,8 +1203,8 @@ function Dashboard({ user, t }) {
   const [fruits, setFruits] = useState([]);
 
   useEffect(() => {
-    api('/catalog/vegetables').then(x => setVegs((x || []).slice(0, 8))).catch(() => {});
-    api('/catalog/fruits').then(x => setFruits((x || []).slice(0, 8))).catch(() => {});
+  api('/catalog/vegetables').then(x => setVegs(x || [])).catch(() => {});
+  api('/catalog/fruits').then(x => setFruits(x || [])).catch(() => {});
   }, []);
 
   const addItem = (name, cat, price) => {
@@ -1182,6 +1220,14 @@ function Dashboard({ user, t }) {
         sub={user ? `Good day, ${user.name}. Here is your live platform overview.` : 'Unified overview for all stakeholders.'}
       />
       <WeatherBanner defaultDistrict={user?.district || 'Hyderabad'} />
+      <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 14 }}>
+        <Link className="btn outline" to="/soil-analyzer">Soil Analyzer</Link>
+        <Link className="btn outline" to="/crop-traceability">QR Traceability</Link>
+        <Link className="btn outline" to="/voice-assistant">Voice Assistant</Link>
+        <Link className="btn outline" to="/officer-monitoring">Officer Monitor</Link>
+        <Link className="btn outline" to="/smart-logistics">Smart Logistics</Link>
+        <Link className="btn outline" to="/settings">Settings</Link>
+      </div>
       <div className="stats">
         <Stat label="Farms" value={data?.farms ?? 0} sub={`${Number(data?.farmAreaAcres || 0).toLocaleString()} acres · ${data?.crops ?? 0} crops`} />
         <Stat label="Crop Lifecycle" value={data?.lifecycleCount ?? 0} sub="Saved records for this account" />
@@ -1219,6 +1265,10 @@ function Dashboard({ user, t }) {
       </div>
       <div className="featuregrid">
         {[
+          ['AI Crop Doctor', 'Scan leaf photos for disease detection & officer escalation.', '/crop-doctor'],
+          ['Smart Mandi Predictor', '7/30-day trends, forecast bands & best mandi after transport.', '/mandi-intel'],
+          ['AI Farming Planner', 'Soil + land + budget to crop, NPK, irrigation & profit plan.', '/farm-planner'],
+          ['Live Weather Alerts', 'Open-Meteo forecasts, rain warnings & spraying windows.', '/weather'],
           ['Farmer Portal', 'Manage farms, soil tests, crops & finances.', '/farms'],
           ['Buyer Marketplace', 'Browse produce, publish listings & place orders.', '/marketplace'],
           ['Middleman & Chat', 'Coordinate supply with live multi-role chat.', '/interaction'],
